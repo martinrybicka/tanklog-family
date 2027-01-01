@@ -558,7 +558,7 @@
   font-size: 16px;
 }
 .family-drafts p {
-  color: var(--family-muted);
+  color: var(--family-text);
   font-size: 12px;
   margin-top: 4px;
 }
@@ -1455,4 +1455,120 @@
 }
 .family-car-credit a {
   text-decoration: underline;
+}
+
+.family-brand .reader-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.reader-status i {
+  background: currentColor;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 12%, transparent);
+  margin-left: 3px;
+}
+.reader-status[data-state="active"] i {
+  color: #169568;
+}
+.reader-status:is(
+    [data-state="error"],
+    [data-state="broken"],
+    [data-state="unknown"]
+  )
+  i {
+  color: #dc8420;
+}
+.ai-settings {
+  display: grid;
+  gap: 15px;
+  justify-items: start;
+}
+.ai-settings .family-field {
+  width: min(100%, 430px);
+}
+.ai-settings .family-note {
+  line-height: 1.55;
+}
+.ai-summary,
+.ai-code,
+.meter-photo {
+  background: var(--family-soft);
+  border-radius: 14px;
+  padding: 15px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ai-summary small {
+  display: block;
+  margin-top: 3px;
+  color: var(--family-text);
+}
+.ai-code code {
+  display: block;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  margin: 12px 0;
+  user-select: all;
+}
+.ai-actions,
+.meter-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ai-actions :is(.family-secondary, .family-primary) {
+  width: auto;
+}
+.meter-photo {
+  margin-top: -10px;
+  color: var(--family-text);
+  padding: 12px;
+}
+.meter-actions {
+  gap: 7px;
+  margin-bottom: 8px;
+}
+.meter-actions .family-file-library {
+  background: var(--family-surface);
+  border: 1px solid var(--family-line);
+  border-radius: 11px;
+  margin: 0;
+  padding: 7px;
+  flex: auto;
+  font-weight: 600;
+  gap: 5px;
+}
+.meter-photo p:not(:empty),
+.meter-photo button {
+  margin-top: 10px;
+  color: var(--family-text);
+}
+.reader-privacy {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.family-receipt-preview > .reader-privacy {
+  margin-top: 5px;
+}
+@media (max-width: 1030px) {
+  .family-account-name {
+    display: none;
+  }
+}
+@media (min-width: 681px) and (max-width: 810px) {
+  .family-nav a {
+    padding: 7px;
+    gap: 4px;
+  }
+  .family-header {
+    gap: 7px;
+    padding: 0 14px;
+  }
 }

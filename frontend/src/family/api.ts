@@ -11,9 +11,10 @@ export async function familyCars() {
   return cars;
 }
 export type Draft = {
+  engine?: string | null;
   id: string;
   vehicle_id: string;
-  suggestions: Record<string, { value: string; confidence: string }>;
+  suggestions: Record<string, { value: string; confidence?: string }>;
   preview_url: string;
   result_id: string | null;
   created_at: string;

@@ -153,3 +153,29 @@ it("nové čtení zachová ruční opravu a plnou nádrž", async () => {
   expect(liters).toHaveValue("38,5");
   expect(full).toBeChecked();
 });
+
+it("při čtení tachometru nechá původní stav až do potvrzení a nezmění účtenku", async () => {
+  const api = setup();
+  const user = userEvent.setup();
+  const meter = await screen.findByLabelText("Tachometr (km)");
+  await user.type(meter, "22000");
+  api.mockResolvedValueOnce({
+    data: { odometer_km: "22100", engine: "Codex" },
+    etag: null,
+  });
+  await user.upload(
+    screen.getByLabelText("Vyfotit tachometr"),
+    new File(["test"], "odo.jpg", { type: "image/jpeg" }),
+  );
+  const apply = await screen.findByRole("button", {
+    name: /Použít 22\s100 km/,
+  });
+  expect(meter).toHaveValue("22000");
+  await user.click(apply);
+  expect(meter).toHaveValue("22100");
+  expect(screen.getByLabelText("Natankováno (l)")).toHaveValue("42.37");
+  expect(api).toHaveBeenCalledWith(
+    "family/odometer/",
+    expect.objectContaining({ method: "POST", body: expect.any(FormData) }),
+  );
+});

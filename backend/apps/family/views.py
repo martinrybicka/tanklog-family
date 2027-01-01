@@ -31,6 +31,16 @@ class UploadInput(StrictSerializer):
     file = serializers.FileField()
 
 
+class OdometerView(APIView):
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(request=UploadInput, responses=OpenApiTypes.OBJECT)
+    def post(self, request):
+        if int(request.META.get("CONTENT_LENGTH") or 0) > 12 * 1024**2:
+            raise Problem("file_too_large", "Snímek smí mít nejvýše 10 MiB.", 413)
+        return Response(services.read_meter(request, **validated(UploadInput, request.data)))
+
+
 def preference_response(user):
     data, tag = services.preference(user)
     response = Response(data)
@@ -63,6 +73,7 @@ def output(draft):
         "id": str(draft.pk),
         "vehicle_id": str(draft.vehicle_id),
         "suggestions": draft.suggestions,
+        "engine": getattr(draft, "engine", None),
         "result_id": str(draft.result_id) if draft.result_id else None,
         "created_at": draft.created_at,
         "preview_url": f"/api/v1/family/receipts/{draft.pk}/image/",

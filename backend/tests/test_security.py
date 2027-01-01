@@ -95,7 +95,11 @@ def test_openapi_is_authenticated_json_and_describes_current_phase(admin_client)
     assert "/api/v1/refuelings/" in paths and "/api/v1/refuelings/export/" in paths
     assert "/api/v1/dashboard/" in paths
     assert any("consumption-intervals/detail" in path for path in paths)
-    assert all("vin-lookup" not in path and "ocr" not in path for path in paths)
+    assert all("vin-lookup" not in path for path in paths)
+    assert {path for path in paths if "ocr" in path} == {"/api/v1/ocr/status/"}
+    assert set(paths["/api/v1/ocr/status/"]) == {"get"}
+    assert set(paths["/api/v1/admin/integrations/codex/"]) == {"get", "post"}
+    assert set(paths["/api/v1/family/odometer/"]) == {"post"}
 
 
 @pytest.mark.django_db

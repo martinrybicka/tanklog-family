@@ -9,6 +9,10 @@ RUN python /build-inputs/build_inputs.py \
     && cmake --build /tmp/ocr-build --parallel 2 \
     && cmake --install /tmp/ocr-build
 
+FROM python:3.14.10-slim-bookworm@sha256:516b51cb9db2ef061e465c803e50f64361b82cefd91e525b889b967b83e83527 AS codex-build
+COPY infra/ocr/codex.lock.json infra/ocr/install_codex.py /build-inputs/
+RUN python /build-inputs/install_codex.py && codex --version
+
 FROM python:3.14.10-slim-bookworm@sha256:516b51cb9db2ef061e465c803e50f64361b82cefd91e525b889b967b83e83527 AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     UV_PROJECT_ENVIRONMENT=/opt/venv UV_NO_MANAGED_PYTHON=1 PATH="/opt/venv/bin:$PATH"
@@ -26,6 +30,7 @@ RUN pip install --no-cache-dir uv==0.13.6 \
     && useradd --uid 10001 --gid tanklog --create-home tanklog
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
+COPY --from=codex-build /usr/local/bin/codex /usr/local/bin/codex
 COPY backend/ ./
 RUN chown -R tanklog:tanklog /app
 USER tanklog

@@ -29,11 +29,13 @@ export function ReceiptFields({
   showExtra,
   change,
   editing = false,
+  meter,
 }: {
   form: Form;
   busy: boolean;
   showExtra: boolean;
   editing?: boolean;
+  meter?: React.ReactNode;
   change: <K extends keyof Form>(key: K, value: Form[K]) => void;
 }) {
   return (
@@ -87,6 +89,7 @@ export function ReceiptFields({
           }
         />
       </label>
+      {meter}
       <label className="family-checkbox">
         <input
           type="checkbox"

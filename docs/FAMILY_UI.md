@@ -13,9 +13,9 @@ Samostatný pokyn uživatele z 4. 11. 2026: zachovat plnou verzi a vytvořit jed
 
 1. Jednoduchá domovská obrazovka, přechodová ilustrace s autem, konzistentní Lucide ikony a bílé karty s pastelovými akcenty. Skutečné měsíční nákupní součty, poslední tankování a stručná garáž; bez vymyšlených grafů.
 2. Tři položky navigace: Domů / Přidat účtenku / Historie. Na mobilu dostupné dole, účet v horní nabídce. Nastavení a pokročilé nástroje neblokují základní cestu.
-3. Účtenka jako první: fotoaparát nebo existující JPEG/PNG → soukromý DB návrh → skutečné lokální OCR → kontrola → uložení. Vznik návrhu nevytvoří fiktivní nákup. Fotografie i tankování se při potvrzení uloží v jediné transakci.
+3. Účtenka jako první: fotoaparát nebo existující JPEG/PNG → soukromý DB návrh → automatické OCR → kontrola → uložení. Vznik návrhu nevytvoří fiktivní nákup. Fotografie i tankování se při potvrzení uloží v jediné transakci.
 4. Předvyplněné auto od správce, při jediném dostupném autě automatická volba; datum je předvyplněné. Uživatel kontroluje datum/litry/částku, může doplnit km a plnou nádrž. Částka účtenky má nadále přednost, chybějící km a další varování musí potvrdit.
-5. Ruční cesta bez účtenky a fallback při nefunkčním OCR. Neúspěšný upload ani opakované potvrzení nevytváří duplicity. Přečtení podléhá původním lokálním limitům, nikoli cloudové službě.
+5. Ruční cesta bez účtenky a fallback při nefunkčním OCR. Neúspěšný upload ani opakované potvrzení nevytváří duplicity. Přečtení podléhá kvótám. Pokud správce připojil a otestoval Codex, server zkusí nejdřív AI a při nedostupnosti lokální OCR.
 6. Fotka a uložené návrhy OCR čekají v PostgreSQL i po odhlášení nebo na jiném zařízení; Domů nabídne pokračování. Neuložené ruční opravy polí se zatím neautosavují, při reloadu/zavření se ztratí.
 7. Jednoduchá historie s filtrem auta a stránkováním, čitelný detail a soukromá účtenka. Oprava probíhá přímo na /historie/:id/upravit se stejnými poli jako při přidání účtenky.
 8. Správa rodiny jen pro ADMIN: odkazy na účty, auta/granty a podrobné přehledy; vyhledání člena a nastavení jeho výchozího auta. Nastavení platí na všech zařízeních, nepřidává práva a server nepovolí auto bez přístupu či zápisového oprávnění.

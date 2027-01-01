@@ -26,6 +26,7 @@ from apps.refuelings.models import ReceiptAttachment
 from apps.refuelings.selectors import refueling_for
 from apps.vehicles.selectors import vehicle_for
 
+from . import ai_reader
 from .integrations import reserve
 from .models import IntegrationGate, ReceiptExtraction
 
@@ -378,7 +379,7 @@ def acquire():
         )
         gate = IntegrationGate.objects.select_for_update().get(pk=gate.pk)
         if gate.window <= now:
-            gate.window = now + timedelta(seconds=25)
+            gate.window = now + timedelta(seconds=45)
             gate.save(update_fields=["window"])
             return gate.pk, gate.window
     raise Problem("ocr_busy", "OCR právě zpracovává jiné účtenky. Zkuste to později.", 429)
@@ -411,6 +412,15 @@ def engine(raw, psm=6):
         folder = Path(folder)
         with Image.open(io.BytesIO(raw)) as image:
             image = ImageOps.exif_transpose(image).convert("L")
+        if psm == "odometer":
+            image = ImageOps.autocontrast(image)
+            if image.resize((1, 1)).getpixel((0, 0)) < 115:
+                image = ImageOps.invert(image)
+            text, _ = scan(image, folder, binary, data, 6, 2100, deadline)
+            if not odometer_value(text):
+                extra, _ = scan(image, folder, binary, data, 11, 2400, deadline)
+                text += "\n" + extra
+            return text, {}
         text, fields = scan(image, folder, binary, data, psm, 2000, deadline)
         if psm != 6:
             return text, fields
@@ -519,6 +529,43 @@ def scan(image, folder, binary, data, psm, max_side, deadline):
         raise Problem("ocr_timeout", "Rozpoznání překročilo časový limit.", 504) from error
 
 
+def odometer_value(text):
+    labeled, distances = set(), set()
+    for line in text.lower().splitlines():
+        # Krátká vzdálenost bez popisku může být dojezd nebo denní počítadlo.
+        if re.search(r"trip|range|dojezd|servis|service|reset|denn[ií]|\bmi(?:les)?\b|km\s*/\s*h", line):
+            continue
+        for match in re.finditer(
+            r"(?<![\d.,+\-])(?P<label>\b(?:odo(?:meter)?|tachometr|celkem|total)\s*[:=]?\s*)?(?P<km>[0-9]{1,3}(?: [0-9]{3}){1,2}|[0-9]{1,8})(?![\d.,])(?P<unit>\s*km\b)?",
+            line,
+        ):
+            value = ai_reader.mileage(match["km"].replace(" ", ""))
+            if value is None:
+                continue
+            if match["label"]:
+                labeled.add(value)
+            elif match["unit"] and int(value) >= 10000:
+                distances.add(value)
+    candidates = labeled or distances
+    return next(iter(candidates)) if len(candidates) == 1 else None
+
+
+def read_receipt(raw):
+    fields = ai_reader.read(raw)
+    if fields:
+        return "", fields, "Codex"
+    text, fields = engine(raw)
+    return text, fields, "Tesseract 5.5.4 / ces+eng fast / psm6+4+11"
+
+
+def read_meter(raw):
+    value = ai_reader.read(raw, meter=True)
+    if value is not None:
+        return value, "Codex"
+    text, _ = engine(raw, psm="odometer")
+    return odometer_value(text), "Tesseract"
+
+
 def recognize(request, item_id):
     item = refueling_for(request.user, item_id)
     car = vehicle_for(request.user, item.vehicle_id)
@@ -530,7 +577,7 @@ def recognize(request, item_id):
     reserve(request, "ocr", 3, 20)
     slot, lease = acquire()
     try:
-        raw, suggestions = engine(bytes(receipt.original_bytes))
+        raw, suggestions, source = read_receipt(bytes(receipt.original_bytes))
     finally:
         IntegrationGate.objects.filter(pk=slot, window=lease).update(window=timezone.now())
     with transaction.atomic():
@@ -547,7 +594,7 @@ def recognize(request, item_id):
             applicant=request.user,
             receipt_hash=receipt.sha256,
             receipt_version=receipt.version,
-            engine="Tesseract 5.5.4 / ces+eng fast / psm6+4+11",
+            engine=source,
             raw_text=raw,
             suggestions=suggestions,
         )

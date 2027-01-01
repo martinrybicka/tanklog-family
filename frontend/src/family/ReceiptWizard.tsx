@@ -22,6 +22,8 @@ import type { Refueling } from "../lib/types";
 import { decimalText } from "../features/analytics/format";
 import { familyCars, today, type Draft } from "./api";
 
+import { ReaderNotice, readerKey, sourceLabel } from "./Reader";
+import { OdometerPhoto } from "./OdometerPhoto";
 import { ReceiptFields, emptyForm, type Form } from "./ReceiptFields";
 export function ReceiptWizard() {
   const [params] = useSearchParams();
@@ -47,7 +49,9 @@ export function ReceiptWizard() {
   > | null>(null);
   const [form, setForm] = useState<Form>(emptyForm);
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [busy, setBusy] = useState(false);
+  const [submitting, setBusy] = useState(false);
+  const [meterBusy, setMeterBusy] = useState(false);
+  const busy = submitting || meterBusy;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [warnings, setWarnings] = useState<{ code: string; message: string }[]>(
@@ -187,12 +191,13 @@ export function ReceiptWizard() {
     } catch (e) {
       setError(errorText(e));
     } finally {
+      void client.invalidateQueries({ queryKey: readerKey });
       reading.current = false;
       setBusy(false);
     }
   }
   async function save(confirm = false) {
-    if (!vehicle) return;
+    if (!vehicle || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -376,7 +381,7 @@ export function ReceiptWizard() {
           )}
           <div className="family-private-note">
             <ShieldCheck size={15} />
-            Fotografie zůstává soukromá. Čtení probíhá lokálně.
+            <ReaderNotice />
           </div>
         </section>
       )}
@@ -405,6 +410,7 @@ export function ReceiptWizard() {
                   alt="Náhled vaší nahrané účtenky"
                 />
                 <small>Originál zůstane uložený spolu s tankováním.</small>
+                <ReaderNotice />
                 <button
                   className="family-text-button"
                   disabled={busy}
@@ -423,6 +429,7 @@ export function ReceiptWizard() {
                     } catch (e) {
                       setError(errorText(e));
                     } finally {
+                      void client.invalidateQueries({ queryKey: readerKey });
                       setBusy(false);
                     }
                   }}
@@ -452,6 +459,7 @@ export function ReceiptWizard() {
               {draft && !notice && (
                 <p className="family-scan-status" role="status">
                   <Sparkles size={16} />
+                  {sourceLabel(draft.data.engine)}
                   {Number(draft.data.suggestions.liters?.confidence) <= 35
                     ? "Množství není dobře čitelné. Před uložením pečlivě zkontrolujte litry podle účtenky."
                     : Object.keys(draft.data.suggestions).length
@@ -461,6 +469,16 @@ export function ReceiptWizard() {
               )}
               <ReceiptFields
                 form={form}
+                meter={
+                  <OdometerPhoto
+                    vehicle={vehicle}
+                    value={form.odometer_km}
+                    change={(km) => change("odometer_km", km)}
+                    busy={busy}
+                    reading={meterBusy}
+                    onReading={setMeterBusy}
+                  />
+                }
                 busy={busy}
                 change={change}
                 showExtra={
@@ -498,7 +516,11 @@ export function ReceiptWizard() {
                 ) : (
                   <CheckCheck size={20} />
                 )}{" "}
-                {busy ? "Ukládání…" : "Potvrdit a uložit"}
+                {meterBusy
+                  ? "Čekám na tachometr…"
+                  : busy
+                    ? "Ukládání…"
+                    : "Potvrdit a uložit"}
               </button>
               <p className="family-form-hint">
                 Částku z účtenky zachováme přesně tak, jak ji zadáte.

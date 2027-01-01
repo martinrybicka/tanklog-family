@@ -15,7 +15,7 @@ os.execvp(
         "--workers",
         "2",
         "--timeout",
-        "35",
+        "50",
         "--access-logfile",
         "-",
         "--access-logformat",

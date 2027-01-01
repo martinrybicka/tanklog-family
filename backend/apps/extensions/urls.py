@@ -1,9 +1,11 @@
 from django.urls import path
 
-from . import views
+from . import ai_api, views
 from .settings_api import RsvSettingsView, RsvTestView
 
 urlpatterns = [
+    path("admin/integrations/codex/", ai_api.AiSettingsView.as_view()),
+    path("ocr/status/", ai_api.StatusView.as_view()),
     path("admin/integrations/rsv/", RsvSettingsView.as_view()),
     path("admin/integrations/rsv/test/", RsvTestView.as_view()),
     path("vehicles/<uuid:vehicle_id>/events/", views.EventsView.as_view()),

@@ -23,8 +23,8 @@ export function OcrPanel({
     <section className="extension-block">
       <h2>Rozpoznat uloženou účtenku</h2>
       <p>
-        OCR běží lokálně. Nejisté návrhy zkontrolujte; změny se zapíší až běžným
-        uložením formuláře.
+        Při aktivní AI se snímek odešle OpenAI. Při výpadku čtení zajistí
+        lokální OCR. Návrhy zkontrolujte před uložením.
       </p>
       <Button
         type="button"
@@ -103,10 +103,12 @@ export function OcrPanel({
               }
             }}
           />
-          <details>
-            <summary>Rozpoznaný text</summary>
-            <pre className="ocr-text">{result.raw_text}</pre>
-          </details>
+          {result.raw_text && (
+            <details>
+              <summary>Rozpoznaný text</summary>
+              <pre className="ocr-text">{result.raw_text}</pre>
+            </details>
+          )}
         </>
       )}
     </section>

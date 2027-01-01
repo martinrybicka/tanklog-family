@@ -6,7 +6,7 @@ const fixtures = path
   ? (JSON.parse(readFileSync(path, "utf8")) as Record<
       string,
       { user: string; car: string; user_id: string }
-    > & { image_base64: string })
+    > & { image_base64: string; meter_base64: string })
   : null;
 async function login(page: Page, username: string) {
   await page.goto("/prihlaseni");
@@ -123,6 +123,17 @@ test("rodina: ruční zadání a potvrzení varování", async ({ page }, info) 
   await page
     .getByRole("button", { name: "Nemám účtenku, doplním ručně" })
     .click();
+  await expect(page.getByText("Lokální OCR", { exact: true })).toBeVisible();
+  await page
+    .getByLabel("Vybrat fotografii tachometru z galerie")
+    .setInputFiles({
+      name: "tachometr.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(fixtures!.meter_base64, "base64"),
+    });
+  await expect(page.getByLabel("Tachometr (km)", { exact: true })).toHaveValue(
+    "12456",
+  );
   await page.getByLabel("Natankováno (l)", { exact: true }).fill("1,250");
   await page.getByLabel("Zaplaceno (Kč)", { exact: true }).fill("0");
   await page
@@ -146,6 +157,9 @@ test("rodina: správce nastaví předvybrané auto", async ({ page }, info) => {
     page.getByRole("navigation", { name: "Rodinná navigace" }),
   ).toBeVisible();
   await page.goto("/rodina");
+  await expect(
+    page.getByRole("button", { name: "Připojit Codex přes kód" }),
+  ).toBeVisible();
   await page.getByLabel("Najít člena rodiny").fill(fixture.user);
   const member = page
     .locator("section.family-member")

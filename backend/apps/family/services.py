@@ -97,6 +97,23 @@ def upload(request, vehicle_id, payload):
     return draft
 
 
+def read_meter(request, vehicle_id, file):
+    fuel.authorize(request.user, vehicle_for(request.user, vehicle_id), "create")
+    reserve(request, "odometer", 4, 20)
+    raw = receipts.validate_image(file)["original_bytes"]
+    slot, lease = ocr.acquire()
+    try:
+        value, source = ocr.read_meter(raw)
+    finally:
+        IntegrationGate.objects.filter(pk=slot, window=lease).update(window=timezone.now())
+    with transaction.atomic():
+        lock_users(request)
+        car = lock_vehicle(request, vehicle_id, manage=False)
+        fuel.authorize(request.user, car, "create")
+        record(request, "odometer.recognized", changes={"engine": source}, vehicle_id=car.pk)
+    return {"odometer_km": value, "engine": source}
+
+
 def recognize(request, draft_id):
     draft = draft_for(request, draft_id)
     fuel.authorize(request.user, vehicle_for(request.user, draft.vehicle_id), "create")
@@ -106,7 +123,7 @@ def recognize(request, draft_id):
     reserve(request, "ocr", 3, 20)
     slot, lease = ocr.acquire()
     try:
-        raw, suggestions = ocr.engine(bytes(draft.original))
+        raw, suggestions, source = ocr.read_receipt(bytes(draft.original))
     finally:
         IntegrationGate.objects.filter(pk=slot, window=lease).update(window=timezone.now())
     with transaction.atomic():
@@ -120,7 +137,8 @@ def recognize(request, draft_id):
         current.raw_text, current.suggestions = raw, suggestions
         current.version += 1
         current.save(update_fields=["raw_text", "suggestions", "version"])
-        record(request, "receipt.draft_recognized", current, vehicle_id=car.pk)
+        current.engine = source
+        record(request, "receipt.draft_recognized", current, {"engine": source}, vehicle_id=car.pk)
         return current
 
 

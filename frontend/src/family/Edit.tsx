@@ -6,6 +6,7 @@ import { ErrorMessage, Loading } from "../components/ui";
 import { api, ApiError, errorText } from "../lib/api";
 import type { Refueling } from "../lib/types";
 import { ReceiptFields, type Form } from "./ReceiptFields";
+import { ReaderNotice, sourceLabel, readerKey } from "./Reader";
 import { fuelLabel, type Draft } from "./api";
 
 export function FamilyEdit() {
@@ -43,6 +44,7 @@ function fields(item: Refueling): Form {
 }
 
 type Extraction = {
+  engine?: string;
   id: string;
   stale: boolean;
   suggestions: Draft["suggestions"];
@@ -125,6 +127,7 @@ function Editor({
     } catch (e) {
       setError(errorText(e));
     } finally {
+      void client.invalidateQueries({ queryKey: readerKey });
       setBusy(false);
     }
   }
@@ -157,6 +160,7 @@ function Editor({
               src={`/api/v1/${path}receipt/?variant=preview&version=${item.receipt.version}`}
               alt="Uložená účtenka tankování"
             />
+            <ReaderNotice />
             <button
               type="button"
               className="family-text-button"
@@ -168,6 +172,7 @@ function Editor({
             {suggestions && (
               <section className="family-suggestions">
                 <p role="status">
+                  {sourceLabel(scan?.engine)}
                   {options.length
                     ? "Klepnutím přenesete návrh do formuláře."
                     : "Nenašli jsme jednoznačné údaje."}

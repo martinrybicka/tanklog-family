@@ -189,3 +189,5 @@ Vlastní fotografie používá existující VehicleImage bez migrace. metadata.k
 
 
 Při smazání tankování se ve stejné transakci vyprázdní také original/preview/raw_text/suggestions a metadata kromě SHA-256 v ReceiptDraft s odpovídajícím result_id. Tombstone obsahuje nadále upload_key/result_id/completion_hash; zabraňuje obnovení smazaného nákupu opakovaným uploadem či potvrzením. Žádná migrace není potřeba.
+
+Řádek IntegrationSetting se jménem codex uchovává v šifrovaném JSON spravovanou relaci, nabídku a výběr modelu a stav spojení. Verze chrání změny nastavení i odpojení před opožděnou odpovědí. Obnovení relace a poslední výsledek spojení nemění konfigurační verzi. Jednorázový kód ani fotografie tachometru se neukládají. Čtení AI ponechá raw_text prázdný a uloží jen validované návrhy polí účtenky.

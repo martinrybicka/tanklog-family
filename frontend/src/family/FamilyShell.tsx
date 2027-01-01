@@ -23,6 +23,7 @@ import { PwaInstallButton } from "../components/Pwa";
 import { ErrorMessage } from "../components/ui";
 import type { Session } from "../lib/types";
 import "./family.css";
+import { ReaderStatus } from "./Reader";
 
 export function FamilyShell({ user }: { user: Session }) {
   const location = useLocation();
@@ -44,7 +45,7 @@ export function FamilyShell({ user }: { user: Session }) {
           <strong>
             tanklog<span className="brand-dot">.</span>
           </strong>
-          <small>méně starostí, více cest</small>
+          <ReaderStatus />
         </Link>
         <nav aria-label="Rodinná navigace" className="family-nav">
           <NavLink end to="/">
@@ -114,7 +115,7 @@ export function FamilyShell({ user }: { user: Session }) {
         <span>TankLog · malý pomocník pro velké cesty</span>
         <span>
           <ShieldCheck size={14} />
-          Vaše účtenky zůstávají u vás.
+          Údaje před uložením vždy kontrolujete.
         </span>
       </footer>
     </div>

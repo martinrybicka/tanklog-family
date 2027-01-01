@@ -199,7 +199,7 @@ Vše pod `/api/v1/`, aktivní plná session a CSRF pro každou mutaci. Nepříst
 | `vehicles/{id}/photo-search/` | POST `{}` po potvrzené značce/modelu z VIN vrací nejvýše 3 soukromé kandidáty s licencemi. |
 | `vehicles/{id}/photo/` | POST `{image_id, confirmed: true}` + ETag auta vybere kandidáta; DELETE + ETag odebere foto/návrhy. |
 | `vehicle-images/{image}/` | GET autorizovaný očištěný JPEG náhled, private/no-store. |
-| `refuelings/{id}/recognize/` | POST `{}` + ETag tankování spustí lokální OCR existující účtenky; GET nejnovější uložený výsledek. |
+| `refuelings/{id}/recognize/` | POST `{}` + ETag tankování spustí automatické OCR existující účtenky; GET nejnovější uložený výsledek. |
 | `refuelings/{id}/extractions/{extraction}/` | GET výsledek včetně příznaku `stale`, raw textu a `{value, confidence}` návrhů. |
 
 Při vytvoření/úpravě auta lze přidat `lookup_id` a `lookup_fields` (seznam vybraných názvů). Server nikdy sám nepřepíše formulář; provenance zaznamená jen vybraná pole, která v uloženém autě skutečně odpovídají návrhu. Fotografie vyžaduje výslovně přijaté make/model a stále shodný VIN/model. Při editaci tankování lze přidat `extraction_id`; starý hash/verze účtenky vrací konflikt místo použití návrhu.
@@ -219,7 +219,7 @@ Stejná plná session, aktivní účet, CSRF, objektová práva a private/no-sto
 | `receipts/` | GET nejnovějších 20 vlastních nehotových dostupných návrhů; POST multipart `vehicle_id`, `file` + UUID Idempotency-Key. Pouze ověřený JPEG/PNG 10 MiB/24 MP, upload 20/účet/min a 40 sdíleně. Vytváří návrh, nikoli nákup. |
 | `receipts/{draft}/` | GET vlastní návrh a ETag; DELETE nehotový návrh s If-Match. |
 | `receipts/{draft}/image/` | GET autorizovaný očištěný JPEG náhled; žádná veřejná URL. |
-| `receipts/{draft}/recognize/` | POST `{}` + If-Match, lokální OCR se stávajícími limity/kvótou, nový návrh a ETag. Po skončení znovu zkontroluje účet, auto a revizi. |
+| `receipts/{draft}/recognize/` | POST `{}` + If-Match, automatické OCR se stávajícími limity/kvótou, nový návrh a ETag. Po skončení znovu zkontroluje účet, auto a revizi. |
 | `receipts/{draft}/complete/` | POST RefuelingInput + If-Match návrhu. Shodné auto, atomicky vytvoří tankování i účtenku; 409 vyžaduje potvrzení varování. Retry stejného těla vrací stejné ID, jiné tělo 409. Odstraněný výsledek 404, nikdy znovuvytvoření. |
 
 Upload vrací `id`, `vehicle_id`, `suggestions`, `result_id`, `created_at`, `preview_url`, ETag v hlavičce. Výstup dokončení je stávající Refueling. Neexistuje rozšířený zápis bez původní Decimal validace. Nová rodinná cesta ani preference nemění role nebo práva stávajících endpointů.
@@ -245,3 +245,9 @@ OCR suggestions nově obsahují také fuel_type a pro neznámou stanici dvojici 
 - Každý bod má `start_date`, `end_date`, `end_id`, `days`, `liters`, `distance_km` a `fuel_type`. První nákup bez předchůdce má počátek, počet dní a vzdálenost null. `reasons` uvádí důvody omezení měření. Litry a poměry jsou desetinné řetězce. Odpověď je soukromá bez ukládání do cache.
 
 Rodinná oprava používá stávající PATCH tankování s If-Match, potvrzením varování a případným extraction_id. Mění pouze upravená pole. Přiložení chybějící fotografie používá POST na receipt/ a nové čtení uloženého snímku POST na recognize/.
+
+## Automatické čtení
+
+- `GET /api/v1/ocr/status/` vyžaduje plnou session. Vrací pouze `state` (local, active, error, broken) a čas posledního pokusu `checked_at`.
+- `GET /api/v1/admin/integrations/codex/` vrací stav konfigurace, model, nabídku obrazových modelů, čas ověření a ETag. Jen ADMIN. POST s CSRF a If-Match přijímá `action` z login, refresh, enable nebo disconnect. Jen login vrátí jednorázově user_code. Po dobu pending klient čte stav GET. Při enable je povinný model ze seznamu. Zkouška čtení probíhá před zapnutím.
+- `POST /api/v1/family/odometer/` přijímá multipart file a vehicle_id. Vyžaduje právo přidat tankování, CSRF, maximálně 4 požadavky na účet a 20 celkem za minutu. Vrací odometer_km jako řetězec nebo null a engine. Účtenky i tachometr vybírají čtečku na serveru. POST rozpoznání návrhu vrací i engine právě provedeného čtení.

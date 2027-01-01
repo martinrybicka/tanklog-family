@@ -94,3 +94,4 @@ Fáze 1 byla poté výslovně zahájena uživatelem. Další fáze se nezahajuj�
 | ADR-062 | Foto jako první: DB návrh před účetním záznamem | OCR může předvyplnit povinná pole, nezavádějí se fiktivní litry/částky; dokončení atomicky přes původní služby a idempotenci. |
 | ADR-063 | Správce připravuje výchozí auta členům v DB | Předvolba nemění práva, platí přes cookies/zařízení a nesmí odkazovat na nepřístupné auto. |
 | ADR-064 | Jemné přechody a vlastní inline SVG podle nového pokynu | Žádné externí fonty/fotobanky nebo další závislosti, tři navigační položky a mobilní prioritizace účtenky. |
+| ADR-065 | Primární Codex po aktivaci správcem a automatická lokální záloha | Pro rodinnou verzi rozšiřuje ADR-055. Službu vybírá backend, uživatel vidí stav spojení. Čtení tachometru je dočasné a potvrzuje se s tankováním. |
