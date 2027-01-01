@@ -12,7 +12,7 @@ from apps.core.errors import Problem
 from apps.core.pagination import Pagination
 from apps.vehicles.selectors import vehicle_for, vehicles_for
 
-from . import receipts, services
+from . import receipts, services, stations
 from .export import export_xlsx
 from .models import ReceiptAttachment, Refueling
 from .presentation import present
@@ -191,4 +191,25 @@ class PayerOptionsView(APIView):
                 ],
                 "today": timezone.localdate(),
             }
+        )
+
+
+class FuelStationsView(APIView):
+    @extend_schema(parameters=[stations.StationQuery], responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        params = validated(stations.StationQuery, request.query_params.dict())
+        paginator = Pagination()
+        page = paginator.paginate_queryset(stations.search(params["q"]), request)
+        return paginator.get_paginated_response(
+            [
+                {
+                    "id": item.pk,
+                    "label": item.label,
+                    "postcode": item.postcode,
+                    "fuels": item.fuels,
+                    "opened_on": item.opened_on,
+                    "source_date": item.source_date,
+                }
+                for item in page
+            ]
         )

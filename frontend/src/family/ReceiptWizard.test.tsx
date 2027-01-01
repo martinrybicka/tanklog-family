@@ -23,6 +23,23 @@ function setup(startWithPhoto = false) {
         },
         etag: null,
       };
+    if (path.startsWith("fuel-stations/?"))
+      return {
+        data: {
+          count: 1,
+          next: null,
+          previous: null,
+          results: [
+            {
+              id: 1,
+              label: "Žďár · Hlavní 5",
+              postcode: "123 45",
+              fuels: ["Benzín", "Nafta"],
+            },
+          ],
+        },
+        etag: null,
+      };
     if (path === "family/settings/")
       return { data: { default_vehicle_id: "car" }, etag: null };
     if (path.endsWith("complete/"))
@@ -178,4 +195,24 @@ it("při čtení tachometru nechá původní stav až do potvrzení a nezmění 
     "family/odometer/",
     expect.objectContaining({ method: "POST", body: expect.any(FormData) }),
   );
+});
+
+it("vyhledání stanice nemění OCR ani neukládá tankování bez potvrzení", async () => {
+  const api = setup();
+  const user = userEvent.setup();
+  const name = await screen.findByLabelText("Název čerpací stanice");
+  const open = screen.getByRole("button", { name: "Vyhledat stanici v ČR" });
+  await user.click(open);
+  await user.type(screen.getByLabelText("Obec, ulice nebo PSČ"), "zdar{Enter}");
+  const choice = await screen.findByRole("button", { name: /Žďár · Hlavní 5/ });
+  expect(name).toHaveValue("PetrolFlex");
+  await user.click(choice);
+  expect(name).toHaveValue("Žďár · Hlavní 5");
+  expect(screen.getByLabelText("Druh paliva")).toHaveValue("PETROL");
+  expect(api.mock.calls.some(([path]) => path.endsWith("complete/"))).toBe(
+    false,
+  );
+  await user.click(open);
+  await user.keyboard("{Escape}");
+  expect(name).toHaveValue("Žďár · Hlavní 5");
 });

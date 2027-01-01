@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import { StationPicker } from "./StationPicker";
 import { fuels, today } from "./api";
 
 export type Form = {
@@ -165,6 +166,13 @@ export function ReceiptFields({
             />
           </label>
         )}
+        <StationPicker
+          busy={busy}
+          choose={(label) => {
+            change("station_code", "OTHER");
+            change("station_custom_name", label);
+          }}
+        />
         <label className="family-field">
           Poznámka
           <textarea

@@ -22,6 +22,16 @@ V detailu auta může správce nebo vlastník nahrát **vlastní fotografii** (J
 
 Ve **Správě rodiny → Čtení fotografií přes AI** může správce připojit Codex kódem zařízení, vybrat model GPT s obrazovým vstupem, upravit jeho přemýšlivost a ověřit nastavení zkušebním obrázkem. Po aktivaci čte nové i opakovaně zpracované snímky primárně OpenAI. Při výpadku nebo bez připojeného účtu funguje lokální OCR. Při zakládání tankování lze u pole Tachometr vyfotit displej nebo vybrat snímek z galerie. [Nastavení, soukromí a ověření](docs/INTEGRATIONS.md#codex-a-tachometr).
 
+## Katalog čerpacích stanic v ČR
+
+Ve formuláři nové účtenky i při úpravě tankování otevřete **Palivo, stanice a poznámka → Vyhledat stanici v ČR**. Hledat lze i bez diakritiky a podle PSČ. Výběr vloží adresu do upravitelného názvu stanice, tankování se uloží až po potvrzení. [Seznam MPO k 4. 11. 2026](https://mpo.gov.cz/cz/energetika/statistika/statistika-a-evidence-cerpacich-a-dobijecich-stanic/seznam-verejnych-cerpacich-stanic-pohonnych-hmot-_-stav-k-4--11--2026--295218/) obsahuje veřejné provozovny a jejich paliva. Obchodní názvy často chybějí.
+
+Po migraci může správce serveru načíst katalog samostatně. Příkaz stáhne konkrétní vydání XLS, ověří SHA-256 a v jedné transakci doplní chybějící řádky. Opakování shodná data přeskočí, při rozdílu import ukončí bez zápisu. Volba `--file /cesta/v/kontejneru/seznam.xls` umožňuje použít kopii stejného vydání bez sítě.
+
+```sh
+docker compose --env-file .env.portainer -f compose.portainer.yaml exec -T backend python manage.py import_fuel_stations
+```
+
 ## Aktuální stav
 
 **Rodinné rozhraní (4. 11. 2026).** Po přihlášení se otevírá jednoduchá domovská stránka s cestou **účtenka → kontrola → uložení**. Rozpracovaná fotka i návrhy OCR jsou v DB; správce připraví členům auta, přístupy a výchozí auto. Moderní ikony, ilustrovaný přehled a jemné přechody nahrazují každodenní práci s rozsáhlou navigací. Historie umožňuje upravovat tankování a znovu přečíst uložené účtenky. Graf na Domů odlišuje měřenou spotřebu od nákupů na 100 km a ukazuje kilometry i dny mezi zápisy. Podrobné nástroje na `/prehled` a v administraci jsou pouze pro správce, s návratem Zpět domů. Původní verze je zachovaná ve větvi `codex/tanklog-kompletni-faze-8` na `4f43558`; nový vývoj je ve větvi `codex/rodinne-rozhrani`. [Předání a ověření](docs/FAMILY_UI.md).

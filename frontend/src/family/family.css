@@ -1666,3 +1666,49 @@
     font-size: 13px;
   }
 }
+
+.family-app .station-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--family-accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+.station-search {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+}
+.station-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.station-result:hover,
+.station-result:focus-visible {
+  background: var(--soft);
+  border-color: var(--primary);
+}
+.station-result svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.station-result small {
+  display: block;
+  color: var(--muted);
+}
+.station-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}

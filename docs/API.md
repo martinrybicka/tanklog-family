@@ -88,6 +88,7 @@ Norma a technické údaje odpovídají datovému modelu. Neexistuje veřejný se
 
 | Metoda a cesta | Právo a chování |
 | --- | --- |
+| GET `fuel-stations/?q=...` | Přihlášený uživatel, nejnovější vydání katalogu MPO. Hledá všechna slova v obci, ulici, popisu místa a PSČ bez ohledu na velikost písmen a diakritiku. Povinné `q` má 2–100 znaků, `page` od 1, `page_size` 1–100 (výchozí 25). Stránka vrací `count, next, previous, results`. Výsledek obsahuje `id, label, postcode, fuels, opened_on, source_date`. |
 | GET `refuelings/` | Přístupná auta, filtry níže; stránkovaný seznam |
 | POST `refuelings/` | CONTRIBUTOR/OWNER/ADMIN na aktivním autě; povinný `Idempotency-Key` UUID; 201 |
 | GET `refuelings/{id}/` | VIEWER+, detail s ETag a oprávněními |

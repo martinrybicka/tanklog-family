@@ -143,3 +143,32 @@ class RequestDeduplication(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["user", "key"], name="refueling_request_key")]
+
+
+class FuelStation(models.Model):
+    """Jeden řádek konkrétního vydání veřejného seznamu MPO."""
+
+    source_date = models.DateField()
+    source_number = models.PositiveIntegerField()
+    municipality = models.CharField(max_length=80)
+    street = models.CharField(max_length=100)
+    location = models.CharField(max_length=120, blank=True)
+    postcode = models.CharField(max_length=6)
+    lau1 = models.CharField(max_length=4)
+    opened_on = models.DateField()
+    fuels = models.JSONField()
+    search_text = models.TextField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["source_date", "source_number"], name="fuel_station_mpo_row")
+        ]
+
+    @property
+    def label(self):
+        parts = [self.street, self.location]
+        town = self.municipality.casefold()
+        street = self.street.casefold()
+        if street != town and not street.startswith((town + " ", town + ",")):
+            parts.insert(0, self.municipality)
+        return " · ".join(filter(None, parts))
