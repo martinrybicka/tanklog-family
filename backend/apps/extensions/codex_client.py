@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import time
 from contextlib import contextmanager, suppress
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -131,20 +132,24 @@ class Client:
 
     def models(self):
         rows = self.call("model/list", limit=100)["data"]
-        models = list(
-            dict.fromkeys(
-                row["model"]
-                for row in rows
-                if not row.get("hidden")
-                and "image" in row.get("inputModalities", [])
-                and re.fullmatch(r"gpt-[a-zA-Z0-9._-]{1,60}", row["model"])
+        self.efforts = {
+            row["model"]: list(
+                dict.fromkeys(
+                    item["reasoningEffort"]
+                    for item in row.get("supportedReasoningEfforts", [])
+                    if re.fullmatch(r"[a-z0-9_-]{1,24}", item.get("reasoningEffort", ""))
+                )
             )
-        )
-        if not models:
+            for row in rows
+            if not row.get("hidden")
+            and "image" in row.get("inputModalities", [])
+            and re.fullmatch(r"gpt-[a-zA-Z0-9._-]{1,60}", row["model"])
+        }
+        if not self.efforts:
             raise Unavailable
-        return models
+        return list(self.efforts)
 
-    def read(self, raw, model, meter):
+    def read(self, raw, model, meter, effort=""):
         photo = self.home / "snimek.jpg"
         with Image.open(io.BytesIO(raw)) as original:
             image = ImageOps.exif_transpose(original)
@@ -181,6 +186,7 @@ class Client:
                 {"type": "localImage", "path": str(photo)},
             ],
             outputSchema=schema,
+            **({"effort": effort} if effort else {}),
         )["turn"]["id"]
         answer = ""
         while True:
@@ -244,3 +250,11 @@ def session(state, timeout=13):
                 updated = auth.read_text()
                 if isinstance(json.loads(updated), dict):
                     state["auth"] = updated
+
+
+@lru_cache(maxsize=1)
+def local_efforts():
+    """Starší připojení nemá uložené úrovně. Načteme katalog CLI bez účtu a bez změny DB."""
+    with session({}, timeout=4) as client:
+        client.models()
+        return client.efforts

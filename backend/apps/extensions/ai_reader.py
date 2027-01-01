@@ -106,7 +106,7 @@ def login_worker(version, actor_id, epoch, session_id, challenge):
                 models = client.login(challenge.put, active)
             if not state.get("auth"):
                 raise codex_client.Unavailable
-            state.update(state="ready", models=models)
+            state.update(state="ready", models=models, efforts=client.efforts)
         except Exception:
             # Výjimky klienta mohou obsahovat přihlašovací údaje. Nikdy je nelogovat.
             state = {"state": "failed"}
@@ -176,7 +176,7 @@ def disconnect(request):
 
 def infer(state, raw, model, meter):
     with codex_client.session(state, timeout=22) as client:
-        return client.read(raw, model, meter)
+        return client.read(raw, model, meter, state.get("effort", ""))
 
 
 def sample():
@@ -187,7 +187,18 @@ def sample():
     return output.getvalue()
 
 
-def configure(request, action, model):
+def available_efforts(state):
+    models = state.get("models") or []
+    catalog = state.get("efforts")
+    if models and catalog is None:
+        try:
+            catalog = codex_client.local_efforts()
+        except codex_client.Unavailable, OSError, ValueError, KeyError, TypeError:
+            return {}
+    return {model: catalog.get(model, []) for model in models} if catalog else {}
+
+
+def configure(request, action, model, effort=""):
     with exclusive() as acquired:
         if not acquired:
             raise Problem("codex_busy", "Právě se čte fotografie. Zkuste to za chvíli.", 409)
@@ -195,22 +206,35 @@ def configure(request, action, model):
             row, state = locked(request)
             if not state.get("auth") or (action == "enable" and model not in state["models"]):
                 raise serializers.ValidationError("Připojte účet a vyberte dostupný obrazový model.")
+        previous_effort = state.get("effort", "")
+        if action == "enable" and effort and effort not in available_efforts(state).get(model, []):
+            raise serializers.ValidationError(
+                {"effort": "Tuto úroveň model nepodporuje. Obnovte seznam modelů."}
+            )
         success = False
         try:
             if action == "refresh":
                 with codex_client.session(state) as client:
                     state["models"] = client.models()
+                    state["efforts"] = client.efforts
                 success = True
             else:
-                success = infer(state, sample(), model, True).get("odometer_km") == "123456"
+                trial = {**state, "effort": effort}
+                try:
+                    success = infer(trial, sample(), model, True).get("odometer_km") == "123456"
+                finally:
+                    # Codex mohl během zkoušky obnovit přihlášení i při chybném čtení.
+                    state["auth"] = trial["auth"]
         except Exception:
             pass
         with transaction.atomic():
             current, _ = locked(request)
             if action == "enable":
                 if success:
-                    state.update(state="active", model=model, checked_at=timezone.now().isoformat())
-                elif model == state.get("model"):
+                    state.update(
+                        state="active", model=model, effort=effort, checked_at=timezone.now().isoformat()
+                    )
+                elif model == state.get("model") and effort == previous_effort:
                     state.update(state="error", checked_at=timezone.now().isoformat())
             store(current, state, changed=success)
             record(request, "integration.codex_" + action, changes={"success": success})

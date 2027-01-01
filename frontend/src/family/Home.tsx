@@ -1,16 +1,14 @@
-import { useState } from "react";
+import { MonthSummary } from "./MonthSummary";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   Camera,
   CarFront,
   Check,
-  Droplets,
   Plus,
   ReceiptText,
   ShieldCheck,
   Sparkles,
-  Wallet,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useSession } from "../lib/auth";
@@ -133,25 +131,11 @@ export function FamilyHome() {
     queryKey: ["refuelings", "family-recent"],
     queryFn: () => api<Page<Refueling>>("refuelings/?page_size=4"),
   });
-  const summary = useQuery({
-    queryKey: ["analytics", "family-month"],
-    queryFn: () =>
-      api<{ purchases: { amount: string; count: number; liters: string } }>(
-        "dashboard/",
-      ),
-  });
   const drafts = useQuery({
     queryKey: ["family-drafts"],
     queryFn: () => api<{ results: Draft[] }>("family/receipts/"),
   });
   const eligible = cars.data?.some((car) => car.permissions.create_refueling);
-  const [month] = useState(() =>
-    new Intl.DateTimeFormat("cs-CZ", {
-      month: "long",
-      year: "numeric",
-      timeZone: "Europe/Prague",
-    }).format(new Date()),
-  );
   return (
     <>
       <div className="family-greeting">
@@ -200,49 +184,7 @@ export function FamilyHome() {
         </div>
         <RoadIllustration />
       </section>
-      <div className="family-section-heading">
-        <h2>Tenhle měsíc v kostce</h2>
-        <span>{month}</span>
-      </div>
-      <ErrorMessage>{summary.error && errorText(summary.error)}</ErrorMessage>
-      <div className="family-stats">
-        {[
-          {
-            icon: Wallet,
-            label: "Zaplaceno za palivo",
-            value: summary.data
-              ? `${decimalText(summary.data.data.purchases.amount, 0)} Kč`
-              : "—",
-            tone: "violet",
-          },
-          {
-            icon: ReceiptText,
-            label: "Uložená tankování",
-            value: summary.data
-              ? String(summary.data.data.purchases.count)
-              : "—",
-            tone: "blue",
-          },
-          {
-            icon: Droplets,
-            label: "Natankováno",
-            value: summary.data
-              ? `${decimalText(summary.data.data.purchases.liters, 1)} l`
-              : "—",
-            tone: "mint",
-          },
-        ].map(({ icon: Icon, label, value, tone }) => (
-          <section className="family-stat" key={label}>
-            <span className={`family-stat-icon ${tone}`}>
-              <Icon size={24} />
-            </span>
-            <div>
-              <span>{label}</span>
-              <strong>{value}</strong>
-            </div>
-          </section>
-        ))}
-      </div>
+      <MonthSummary />
       {!!drafts.data?.data.results.length && (
         <section className="family-drafts">
           <div>

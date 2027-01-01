@@ -20,7 +20,7 @@ V detailu auta může správce nebo vlastník nahrát **vlastní fotografii** (J
 
 ## Čtení fotografií
 
-Ve **Správě rodiny → Čtení fotografií přes AI** může správce připojit Codex kódem zařízení, vybrat model GPT s obrazovým vstupem a ověřit ho zkušebním obrázkem. Po aktivaci čte nové i opakovaně zpracované snímky primárně OpenAI. Při výpadku nebo bez připojeného účtu funguje lokální OCR. Při zakládání tankování lze u pole Tachometr vyfotit displej nebo vybrat snímek z galerie. [Nastavení, soukromí a ověření](docs/INTEGRATIONS.md#codex-a-tachometr).
+Ve **Správě rodiny → Čtení fotografií přes AI** může správce připojit Codex kódem zařízení, vybrat model GPT s obrazovým vstupem, upravit jeho přemýšlivost a ověřit nastavení zkušebním obrázkem. Po aktivaci čte nové i opakovaně zpracované snímky primárně OpenAI. Při výpadku nebo bez připojeného účtu funguje lokální OCR. Při zakládání tankování lze u pole Tachometr vyfotit displej nebo vybrat snímek z galerie. [Nastavení, soukromí a ověření](docs/INTEGRATIONS.md#codex-a-tachometr).
 
 ## Aktuální stav
 

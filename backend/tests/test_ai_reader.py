@@ -170,6 +170,8 @@ def test_device_login_in_separate_worker(admin_client, cancel):
     finished = Event()
 
     class SyntheticClient:
+        efforts = {"gpt-example": ["medium"]}
+
         def login(self, notify, active):
             notify("TEST-CODE")
             assert proceed.wait(5)
@@ -225,11 +227,12 @@ for line in sys.stdin:
     if op=="initialized":
         continue
     if op=="model/list":
-        result={"data":[{"model":"gpt-image-test","inputModalities":["image"]},{"model":"gpt-text-test","inputModalities":["text"]}]}
+        result={"data":[{"model":"gpt-image-test","inputModalities":["image"],"supportedReasoningEfforts":[{"reasoningEffort":"high"}]},{"model":"gpt-text-test","inputModalities":["text"]}]}
     if op=="thread/start":
         assert opts["ephemeral"] and opts["sandbox"]=="read-only" and opts["approvalPolicy"]=="never"
         result={"model":opts["model"],"thread":{"id":"a"}}
     if op=="turn/start":
+        assert opts["effort"]=="high"
         assert opts["outputSchema"]["required"]==["odometer_km"]
         assert pathlib.Path(opts["input"][1]["path"]).read_bytes().startswith(b"\xff\xd8")
         pathlib.Path("auth.json").write_text('{"test":1}')
@@ -245,7 +248,8 @@ for line in sys.stdin:
     state = {"auth": "{}"}
     with codex_client.session(state) as client:
         assert client.models() == ["gpt-image-test"]
-        assert client.read(ai_reader.sample(), "gpt-image-test", True) == {"odometer_km": "123456"}
+        assert client.efforts == {"gpt-image-test": ["high"]}
+        assert client.read(ai_reader.sample(), "gpt-image-test", True, "high") == {"odometer_km": "123456"}
     assert state["auth"] == '{"test":1}'
     assert not client.home.exists()
 
@@ -267,3 +271,61 @@ def test_ai_first_meter_and_invalid_response_fallback():
         patch.object(ocr, "engine", return_value=("ODO 90001 km", {})),
     ):
         assert ocr.read_meter(b"test") == ("90001", "Tesseract")
+
+
+@pytest.mark.django_db
+def test_effort_scoped_to_model_and_used_for_both_photos(admin_client):
+    from apps.extensions import ai_reader
+
+    state = {
+        "auth": "test",
+        "state": "active",
+        "models": ["gpt-example", "gpt-fast"],
+        "model": "gpt-fast",
+        "efforts": {"gpt-example": ["low", "medium"], "gpt-fast": ["low"]},
+        "effort": "low",
+    }
+    ai_reader.store(IntegrationSetting(name="codex"), state)
+
+    def enable(model, level):
+        return admin_client.post(
+            URL,
+            {"action": "enable", "model": model, "effort": level},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf(admin_client),
+            HTTP_IF_MATCH=admin_client.get(URL)["ETag"],
+        )
+
+    with patch.object(ai_reader, "infer", return_value={"odometer_km": "123456"}) as ai:
+        assert enable("gpt-fast", "medium").status_code == 400
+        assert enable("gpt-example", "invented").status_code == 400
+        ai.assert_not_called()
+        result = enable("gpt-example", "medium")
+        assert result.status_code == 200
+        assert result.json()["effort"] == "medium" and result.json()["efforts"] == state["efforts"]
+        assert ai.call_args.args[0]["effort"] == "medium"
+        assert ocr.read_meter(b"img") == ("123456", "Codex")
+        assert ai.call_args.args[0]["effort"] == "medium"
+        assert ocr.read_receipt(b"img")[2] == "Codex"
+        assert ai.call_args.args[0]["effort"] == "medium"
+        ai.side_effect = TimeoutError
+        assert enable("gpt-example", "low").status_code == 503
+        assert ai_reader.load()[1]["effort"] == "medium"
+        assert ai_reader.load()[1]["state"] == "active"
+    assert "effort" not in admin_client.get(STATUS).json()
+
+
+@pytest.mark.django_db
+def test_previous_connection_reads_effort_catalog_without_writing(admin_client):
+    from apps.extensions import ai_reader
+
+    state = {"auth": "test", "state": "active", "models": ["gpt-test"], "model": "gpt-test"}
+    row = IntegrationSetting(name="codex")
+    ai_reader.store(row, state)
+    with patch.object(
+        ai_reader.codex_client, "local_efforts", return_value={"gpt-test": ["medium"], "gpt-hidden": ["low"]}
+    ):
+        response = admin_client.get(URL)
+        assert response.json()["efforts"] == {"gpt-test": ["medium"]}
+        assert response.json()["effort"] == ""
+    assert ai_reader.load()[1] == state

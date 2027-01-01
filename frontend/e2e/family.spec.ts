@@ -47,6 +47,17 @@ test("rodina: fotka jako první, skutečné OCR, návrat k návrhu a uložení",
   ).toBeVisible();
   await page.getByRole("button", { name: "Předchozí bod" }).click();
   await expect(page.getByText("600 km", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Vybrat měsíc/ }).click();
+  const year = page.getByLabel("Rok přehledu");
+  await year.fill("2026");
+  await page.getByRole("button", { name: "Listopad", exact: true }).click();
+  await expect(page.locator(".family-stats")).toContainText("3 812 Kč");
+  await page.getByRole("button", { name: "Předchozí měsíc" }).click();
+  await expect(page.locator(".family-stats")).toContainText("0 Kč");
+  await page.getByRole("button", { name: "Tento měsíc", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Následující měsíc" }),
+  ).toBeDisabled();
   await audit(page);
   await page.screenshot({
     path: `../.runtime/family-home-${info.project.name}.png`,

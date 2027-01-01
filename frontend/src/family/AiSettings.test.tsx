@@ -20,6 +20,11 @@ it("správce spustí zkoušku vybraného modelu a kontrolka se přepne", async (
             : {
                 state: active ? "active" : "ready",
                 models: ["gpt-test", "gpt-alternate"],
+                efforts: {
+                  "gpt-test": ["low"],
+                  "gpt-alternate": ["low", "high"],
+                },
+                effort: active ? "high" : "",
                 model: active ? "gpt-alternate" : null,
               },
       };
@@ -33,16 +38,29 @@ it("správce spustí zkoušku vybraného modelu a kontrolka se přepne", async (
   );
   await screen.findByText("Lokální OCR");
   await user.selectOptions(
-    await screen.findByRole("combobox"),
+    await screen.findByLabelText("Model pro čtení fotografií"),
     "gpt-alternate",
   );
+  const effort = screen.getByLabelText("Přemýšlivost");
+  await user.selectOptions(effort, "high");
+  await user.selectOptions(
+    screen.getByLabelText("Model pro čtení fotografií"),
+    "gpt-test",
+  );
+  expect(effort).toHaveValue("");
+  expect(screen.queryByRole("option", { name: "Vysoká" })).toBeNull();
+  await user.selectOptions(
+    screen.getByLabelText("Model pro čtení fotografií"),
+    "gpt-alternate",
+  );
+  await user.selectOptions(effort, "high");
   await user.click(
     screen.getByRole("button", { name: "Otestovat a zapnout AI" }),
   );
   expect(await screen.findByText("AI připojena")).toBeVisible();
   expect(api).toHaveBeenCalledWith("admin/integrations/codex/", {
     method: "POST",
-    body: { action: "enable", model: "gpt-alternate" },
+    body: { action: "enable", model: "gpt-alternate", effort: "high" },
     etag: '"codex:1"',
   });
 });

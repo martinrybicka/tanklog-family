@@ -22,7 +22,22 @@ const messages = {
   error: "Poslední pokus o spojení selhal. Při dalším čtení se AI zkusí znovu.",
   broken: "Uložené připojení nelze načíst. Odpojte ho a přihlaste se znovu.",
 };
+const levels: Record<string, string> = {
+  "": "Výchozí podle modelu",
+  none: "Bez přemýšlení",
+  minimal: "Minimální",
+  low: "Nízká",
+  medium: "Střední",
+  high: "Vysoká",
+  xhigh: "Velmi vysoká",
+  max: "Maximální",
+  ultra: "Ultra",
+  persistent: "Vytrvalá",
+};
+const label = (value: string) => levels[value] ?? value;
 type Configuration = {
+  efforts?: Record<string, string[]>;
+  effort?: string;
   state: keyof typeof messages;
   models: string[] | null;
   model: string | null;
@@ -39,6 +54,7 @@ export function AiSettings() {
       q.state.data?.data.state === "pending" ? 2200 : false,
   });
   const [chosen, select] = useState("");
+  const [picked, setPicked] = useState<string | null>(null);
   const [challenge, setChallenge] = useState<{
     code: string;
     etag: string | null;
@@ -53,6 +69,10 @@ export function AiSettings() {
     ) ??
     models[0] ??
     "";
+  const available = current?.efforts?.[model] ?? [];
+  const saved = current?.effort ?? "";
+  const selected = picked ?? (model === current?.model ? saved : "");
+  const effort = available.includes(selected) ? selected : "";
   async function run(action: Action) {
     if (busy || !query.data) return;
     setBusy(action);
@@ -63,13 +83,14 @@ export function AiSettings() {
         endpoint,
         {
           method: "POST",
-          body: action === "enable" ? { action, model } : { action },
+          body: action === "enable" ? { action, model, effort } : { action },
           etag: query.data.etag ?? undefined,
         },
       );
       if (response.data.user_code)
         setChallenge({ code: response.data.user_code, etag: response.etag });
       if (action === "disconnect") select("");
+      if (action !== "refresh") setPicked(null);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -99,7 +120,11 @@ export function AiSettings() {
         <>
           <p className="ai-summary" role="status">
             {messages[current.state]}{" "}
-            {current.model && <strong>{current.model}</strong>}
+            {current.model && (
+              <strong>
+                {current.model} · {label(saved)}
+              </strong>
+            )}
             {current.checked_at && (
               <small>
                 Poslední ověření{" "}
@@ -152,7 +177,10 @@ export function AiSettings() {
                 <select
                   disabled={!!busy}
                   value={model}
-                  onChange={(e) => select(e.target.value)}
+                  onChange={(e) => {
+                    select(e.target.value);
+                    setPicked(null);
+                  }}
                 >
                   {models.map((value) => (
                     <option key={value} value={value}>
@@ -161,9 +189,27 @@ export function AiSettings() {
                   ))}
                 </select>
               </label>
+              <label className="family-field">
+                Přemýšlivost
+                <select
+                  disabled={!!busy || !available.length}
+                  value={effort}
+                  onChange={(e) => setPicked(e.target.value)}
+                >
+                  <option value="">{label("")}</option>
+                  {available.map((level) => (
+                    <option key={level} value={level}>
+                      {label(level)}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <p className="family-note">
-                Test přečte zkušební obrázek tachometru. Model se zapne až po
-                úspěšném testu.
+                {available.length
+                  ? "Vyšší úroveň může čtení zpomalit a zvýšit spotřebu limitu. Po 22 sekundách nastoupí lokální OCR."
+                  : "Pro načtení dostupných úrovní zvolte Obnovit modely."}{" "}
+                Výběr se pro účtenky i tachometr uloží po úspěšném přečtení
+                zkušebního obrázku.
               </p>
               <div className="ai-actions">
                 <button
@@ -171,9 +217,11 @@ export function AiSettings() {
                   disabled={!!busy || !model}
                   onClick={() => run("enable")}
                 >
-                  {current.model === model
-                    ? "Otestovat připojení AI"
-                    : "Otestovat a zapnout AI"}
+                  {!current.model
+                    ? "Otestovat a zapnout AI"
+                    : current.model === model && saved === effort
+                      ? "Otestovat připojení AI"
+                      : "Otestovat a uložit změny"}
                 </button>
                 <button
                   className="family-secondary"

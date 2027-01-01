@@ -1572,3 +1572,97 @@
     padding: 0 14px;
   }
 }
+
+.family-month-heading {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.family-month-heading h2 {
+  margin-right: auto;
+}
+.family-month-controls {
+  display: flex;
+  align-items: center;
+  border-radius: 15px;
+  padding: 2px;
+  background: var(--family-surface);
+  border: 1px solid var(--family-line);
+}
+.family-month-controls button,
+.family-year button,
+.family-month-grid button,
+.family-app .family-month-reset {
+  min-height: 44px;
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  color: var(--family-accent, var(--primary));
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.family-month-controls button[aria-haspopup] {
+  min-width: 154px;
+}
+.family-month-controls button:not(:disabled):hover,
+.family-month-controls button[aria-haspopup] {
+  background: var(--family-soft);
+}
+.family-app .family-month-reset {
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.family-year {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.family-year input {
+  width: 105px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  text-align: center;
+  font-size: 18px;
+  font-weight: 650;
+}
+.family-month-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.family-month-grid button,
+.family-year button {
+  background: var(--soft);
+  color: var(--primary);
+}
+.family-month-grid button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-text);
+}
+.family-month-grid button:disabled,
+.family-year button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.family-month-grid button:enabled:hover,
+.family-year button:enabled:hover {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+@media (max-width: 600px) {
+  .family-month-controls {
+    width: 100%;
+  }
+  .family-month-controls button[aria-haspopup] {
+    flex: 1;
+  }
+  .family-month-grid button {
+    font-size: 13px;
+  }
+}

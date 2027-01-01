@@ -2464,6 +2464,10 @@ components:
       properties:
         action:
           $ref: '#/components/schemas/ActionEnum'
+        effort:
+          type: string
+          default: ''
+          maxLength: 24
         model:
           type: string
           default: ''

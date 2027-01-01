@@ -22,6 +22,10 @@ Samostatný pokyn uživatele z 4. 11. 2026: zachovat plnou verzi a vytvořit jed
 9. Původní bezpečnost, aktivní účet, omezená session, CSRF, objektová oprávnění, Decimal, varování, zámky, ETag a idempotence se používají i na nové cestě. Soukromá data nejsou v localStorage/IndexedDB/SW cache.
 10. Nginx dává novému upload endpointu stejný omezený 12 MiB průchod jako původním účtenkám; aplikační limit je 10 MiB/24 MP. Ostatní API dál používá limit 1 MiB.
 
+## Přepínání měsíců
+
+Na Domů se otevírá aktuální kalendářní měsíc v časovém pásmu Europe/Prague. Šipky posouvají období po měsících včetně přechodu mezi roky. Klepnutím na měsíc lze vybrat rok a měsíc přímo. Budoucí měsíce jsou nedostupné. Tlačítko **Tento měsíc** vrátí aktuální období. Přepnutí mění pouze tři nákupní součty (zaplaceno, počet, litry) přes existující dashboard s period=month a anchor_date prvního dne. Graf spotřeby a poslední tankování zůstávají nezávislé. Volba slouží pouze k procházení dat v otevřeném přehledu.
+
 ## Graf, opravy a oddělení správy
 
 - Na Domů vyberte auto v kartě Vývoj spotřeby. Přednost má výchozí vozidlo člena, potom auto z posledního tankování. Klepněte na bod nebo šipku. Vybraná karta ukazuje litry, km, počet dní, druh paliva a odkaz na tankování.
