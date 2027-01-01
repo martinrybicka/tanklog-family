@@ -21,7 +21,7 @@ import { Button, ErrorMessage, Loading, Modal } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import type { Page, Refueling } from "../lib/types";
 import { dateText, decimalText } from "../features/analytics/format";
-import { familyCars } from "./api";
+import { familyCars, fuelLabel } from "./api";
 import { ReceiptRows } from "./Home";
 export function FamilyHistory() {
   const [params, setParams] = useSearchParams();
@@ -35,7 +35,7 @@ export function FamilyHistory() {
     queryKey: ["refuelings", "family-history", page, vehicle],
     queryFn: () =>
       api<Page<Refueling>>(
-        `refuelings/?page=${page}&page_size=12${vehicle ? `&vehicle_id=${vehicle}` : ""}`,
+        `refuelings/?page=${page}&page_size=12${vehicle ? `&vehicle_id=${encodeURIComponent(vehicle)}` : ""}`,
       ),
   });
   return (
@@ -159,6 +159,10 @@ export function FamilyReceiptDetail() {
             </div>
             <dl>
               <div>
+                <dt>Palivo</dt>
+                <dd>{fuelLabel(item.fuel_type)}</dd>
+              </div>
+              <div>
                 <dt>Tachometr</dt>
                 <dd>
                   {item.odometer_km === null
@@ -195,10 +199,50 @@ export function FamilyReceiptDetail() {
                 />
               </div>
             )}
+            {item.permissions.edit && !item.receipt && (
+              <form
+                className="family-attach"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  const body = new FormData(event.currentTarget);
+                  setBusy(true);
+                  setError("");
+                  try {
+                    await api(`refuelings/${item.id}/receipt/`, {
+                      method: "POST",
+                      body,
+                      etag: query.data?.etag ?? undefined,
+                    });
+                    await client.invalidateQueries({
+                      queryKey: ["refuelings"],
+                    });
+                  } catch (e) {
+                    setError(errorText(e));
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <label className="family-field">
+                  Přiložit účtenku
+                  <input
+                    type="file"
+                    name="file"
+                    required
+                    disabled={busy}
+                    accept="image/png,image/jpeg"
+                  />
+                </label>
+                <button className="family-secondary" disabled={busy}>
+                  Nahrát účtenku
+                </button>
+                <ErrorMessage>{error}</ErrorMessage>
+              </form>
+            )}
             {item.permissions.edit && (
               <Link
-                className="family-text-button"
-                to={`/tankovani/${item.id}/upravit`}
+                className="family-primary"
+                to={`/historie/${item.id}/upravit`}
               >
                 Opravit údaje
                 <ArrowRight size={16} />

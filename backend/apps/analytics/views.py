@@ -8,6 +8,7 @@ from apps.core.pagination import Pagination
 from . import services
 from .serializers import (
     DashboardOutput,
+    FuelTrendOutput,
     IntervalDetailFilters,
     IntervalDetailOutput,
     IntervalFilters,
@@ -42,3 +43,9 @@ class IntervalDetailView(APIView):
                 request, validated(IntervalDetailFilters, request.query_params.dict()), vehicle_id, True
             )
         )
+
+
+class FuelTrendView(APIView):
+    @extend_schema(responses=FuelTrendOutput)
+    def get(self, request, vehicle_id):
+        return Response(services.fuel_trend(request, vehicle_id))

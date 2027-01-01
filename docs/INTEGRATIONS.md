@@ -65,3 +65,11 @@ Rodinný formulář po vyfocení nebo výběru fotky rovnou nahraje soukromý n�
 První průchod zachovává PSM 6 a rozlišení nejvýše 2000 px. Při chybějícím datu, litrech nebo částce následuje nejvýše jeden podrobnější průchod v PSM 4 do 3800 px. Oba sdílejí patnáctisekundový limit rozpoznávání. Neúspěšný druhý průchod ponechá první návrhy. Parser zpracovává doslovné uvozovky v TSV jako znak, aby se nesloučily sousední řádky. Rozdělené palivové tabulky bez čitelné jednotky předvyplní množství jen při jednoznačném souhlasu sloupce množství, druhu paliva, ceny a částky. Návrh má sníženou jistotu. Název stanice se při nejednoznačném textu vynechá.
 
 Ověření nad jedinou skutečnou uloženou účtenkou běželo jen v paměti na aplikačním serveru. První průchod nenabídl použitelná pole. Upravené zpracování přečetlo datum, litry, celkovou částku a druh paliva. Název stanice spolehlivě neurčilo. Fotografie ani surový OCR výstup nejsou součástí repozitáře a ověření záznam neměnilo.
+
+## Čtení fotografií z telefonu a následná kontrola
+
+Po základním PSM 6 se při chybějícím poli může použít PSM 4 a nakonec PSM 11 s lokálním zvýšením kontrastu do 2600 px. Všechny průchody sdílejí časový limit 15 sekund. Zpracování zůstává na serveru. Parser rozlišuje násobení litrů jednotkovou cenou, oddělené řádky tabulky, součet za palivo a daň. Při zaokrouhlení obou sloupců zohledňuje jejich přesnost. Celková daň ani částka za litr nejsou samostatným dokladem celkové ceny.
+
+Při chybějící první číslici v množství se nabídne oprava jen tehdy, když odpovídá jediná možnost a shodne se řádková částka s nezávislou platbou. Takové množství i slabě čitelný sloupec bez jisté částky mají sníženou jistotu a upozornění ke kontrole. Částka se nikdy nedopočítává z odhadu OCR. Rozpor mezi cenami dvou průchodů brání spojení příslušných číselných polí.
+
+V rodinné Historii se při opravě uloženého záznamu volí „Přečíst znovu“ a poté jednotlivá pole. Samotné rozpoznání uložené tankování nemění. V rozpracované účtence opakované čtení zachovává vlastní opravy, poznámku i volbu plné nádrže.

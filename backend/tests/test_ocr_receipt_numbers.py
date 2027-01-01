@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 
 from apps.extensions.ocr import parse_tsv
@@ -154,3 +156,108 @@ def test_unrelated_card_payment_does_not_supply_liters():
     )
     assert "liters" not in result
     assert "fuel_type" not in result
+
+
+@pytest.mark.parametrize("row", ["(25,000 1 x 36,00 CZK)", "(25,000 | x 36 00 CZK)", "(25,000 0x 36,00 CZK)"])
+def test_quantity_in_parentheses_and_tax_never_becomes_total(row):
+    _, fields = parse_tsv(tsv("ORLEN", "001 EFECTA 95 900,00*", row, "Daň celkem: 156,20", "900,00 CZK"))
+    assert fields["liters"]["value"] == "25.000"
+    assert fields["total_amount"]["value"] == "900.00"
+    assert fields["fuel_type"]["value"] == "PETROL"
+
+
+def test_discount_or_multiple_items_can_differ_from_payment():
+    _, fields = parse_tsv(
+        tsv(
+            "TYP: PRODEJ 940.00 CZK",
+            "DPH% Množství Cena/l Celkem",
+            "Natural 95",
+            "21% 25.00 36,00 900.00*",
+            "Káva 40.00",
+        )
+    )
+    assert fields["liters"]["value"] == "25.00"
+    assert fields["total_amount"]["value"] == "900.00"
+
+
+def test_pump_tax_and_price_per_thousand_liters_are_not_totals():
+    _, fields = parse_tsv(
+        tsv(
+            "NATURAL 95 25,00 L x 36, 00",
+            "Spotřební daň: 12840,00 Kč/1000 L Celkem: 321,00",
+            "DPH: 21,0% 743,80 156,20 900,00",
+        )
+    )
+    assert fields["total_amount"]["value"] == "900.00"
+    assert fields["liters"]["value"] == "25.00"
+
+
+def test_fuel_name_below_quantity_and_partial_date_separators():
+    _, fields = parse_tsv(
+        tsv("Datum 17.01 2025", "25.000x —- 36,00", "Benzin NATURAL 95", "CENA CELKEM 900.00")
+    )
+    assert fields["date"]["value"] == "2025-01-17"
+    assert fields["liters"]["value"] == "25.000"
+    assert fields["fuel_type"]["value"] == "PETROL"
+
+
+def test_unrelated_numbers_tax_and_canceled_payment_do_not_supply_amount():
+    _, fields = parse_tsv(tsv("Daň celkem 123,45", "DPH celkem 123,45", "STORNO PRODEJ 999,00 CZK"))
+    assert "total_amount" not in fields
+
+
+def test_other_product_row_never_inherits_fuel_from_previous_item():
+    _, fields = parse_tsv(
+        tsv(
+            "TYP: PRODEJ 940.00 CZK",
+            "DPH% Množství Cena/l Celkem",
+            "Natural 95",
+            "21% 25.00 30,00 900.00*",
+            "Káva",
+            "12% 1.00 40.00 40.00",
+        )
+    )
+    assert fields["liters"]["value"] == "25.00"
+    assert "total_amount" not in fields
+
+
+def test_spaces_in_date_and_rounded_fuel_columns():
+    _, fields = parse_tsv(
+        tsv(
+            "Datum 17. 01. 2025",
+            "TYP: PRODEJ 720.18 CZK",
+            "DPH% Množství Cena/l Celkem",
+            "Natural 95",
+            "21% 20.00 36,00 720.18*",
+        )
+    )
+    assert fields["date"]["value"] == "2025-01-17"
+    assert fields["liters"]["value"] == "20.00"
+    assert fields["total_amount"]["value"] == "720.18"
+
+
+def test_dropped_initial_digit_requires_both_line_and_card_amount():
+    _, fields = parse_tsv(
+        tsv("TYP: PRODEJ 900,00 CZK", "DPH% Množství Cena/l Celkem", "Natural 95", "21% 5.00 36,00 900.00*")
+    )
+    assert fields["liters"]["value"] == "25.00"
+    assert Decimal(fields["liters"]["confidence"]) <= 35
+    _, fields = parse_tsv(
+        tsv("TYP: PRODEJ 800,00 CZK", "DPH% Množství Cena/l Celkem", "Natural 95", "21% 5.00 36,00 900.00*")
+    )
+    assert "liters" not in fields
+
+
+def test_unreadable_price_can_only_supply_explicit_quantity():
+    _, fields = parse_tsv(
+        tsv(
+            "TYP: PRODEJ 940.00 CZK",
+            "DPH% Množství Cena/l Celkem",
+            "Natural 95",
+            "21% 25.00 30.00 900.00%",
+            "Káva",
+            "12% 1.00 40.00 40.00",
+        )
+    )
+    assert fields["liters"]["value"] == "25.00"
+    assert "total_amount" not in fields

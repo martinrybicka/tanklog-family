@@ -235,3 +235,13 @@ GET /api/v1/admin/integrations/rsv/ vrací configured, source (database/environm
 POST `/api/v1/vehicles/{id}/photo-upload/` přijímá multipart s jediným polem `file`. Plná session, CSRF, právo vlastník/správce a If-Match verze vozidla jsou povinné. Vrací 201 se stejným image_output jako Commons, metadata.kind=upload. Zapisuje ACTIVE snímek a zvyšuje verzi auta; předchozí fotografie/návrhy stejného auta se nahradí. Přístup k binárnímu obsahu i odebrání používají stávající endpointy. Limit 10 MiB/24 MP JPEG/PNG, kvóta 5/účet a 20 globálně za minutu; chybný soubor či konflikt nemění původní snímek.
 
 OCR suggestions nově obsahují také fuel_type a pro neznámou stanici dvojici station_code=OTHER / station_custom_name. Čtení uloženého návrhu má stejnou strukturu value/confidence/source. Rodinný klient je po kontrole posílá stávajícímu complete endpointu, který je validuje jako běžné RefuelingInput. Známý kód a vlastní název jsou vzájemně výlučné. Nejednoznačná pole se vynechávají.
+
+## Rodinný graf spotřeby
+
+`GET /api/v1/vehicles/{vehicle_id}/fuel-trend/` vyžaduje plnou relaci a přístup ke konkrétnímu vozidlu. Při chybějícím přístupu vrací 404. V konzistentním snímku celé historie sestaví dvě řady, každou nejvýše po 24 nejnovějších bodech od nejstaršího po nejnovější.
+
+- `measurements` obsahuje platné intervaly plná–plná s `consumption_l_100km`.
+- `purchases` uvádí jednotlivé nákupy, vzdálenost a čas od předchozího zápisu. Volitelné `purchased_l_100km` popisuje přepočtený nákup, u neporovnatelných bodů je null.
+- Každý bod má `start_date`, `end_date`, `end_id`, `days`, `liters`, `distance_km` a `fuel_type`. První nákup bez předchůdce má počátek, počet dní a vzdálenost null. `reasons` uvádí důvody omezení měření. Litry a poměry jsou desetinné řetězce. Odpověď je soukromá bez ukládání do cache.
+
+Rodinná oprava používá stávající PATCH tankování s If-Match, potvrzením varování a případným extraction_id. Mění pouze upravená pole. Přiložení chybějící fotografie používá POST na receipt/ a nové čtení uloženého snímku POST na recognize/.

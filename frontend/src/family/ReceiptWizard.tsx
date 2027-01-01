@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -7,7 +7,6 @@ import {
   CarFront,
   Check,
   CheckCheck,
-  ChevronDown,
   ImagePlus,
   LoaderCircle,
   PencilLine,
@@ -23,28 +22,7 @@ import type { Refueling } from "../lib/types";
 import { decimalText } from "../features/analytics/format";
 import { familyCars, today, type Draft } from "./api";
 
-type Form = {
-  date: string;
-  liters: string;
-  total_amount: string;
-  odometer_km: string;
-  station_code: string;
-  station_custom_name: string;
-  fuel_type: string;
-  note: string;
-  is_full_tank: boolean;
-};
-const emptyForm = (): Form => ({
-  date: today(),
-  liters: "",
-  total_amount: "",
-  odometer_km: "",
-  station_code: "",
-  station_custom_name: "",
-  fuel_type: "",
-  note: "",
-  is_full_tank: false,
-});
+import { ReceiptFields, emptyForm, type Form } from "./ReceiptFields";
 export function ReceiptWizard() {
   const [params] = useSearchParams();
   const id = params.get("draft");
@@ -92,32 +70,62 @@ export function ReceiptWizard() {
     (eligible.length === 1 ? eligible[0].id : "");
   const car = cars.data?.find((car) => car.id === vehicle);
 
-  function apply(result: Awaited<ReturnType<typeof api<Draft>>>) {
-    setDraft(result);
-    setVehicle(result.data.vehicle_id);
-    const next = emptyForm();
-    for (const key of [
-      "date",
-      "liters",
-      "total_amount",
-      "odometer_km",
-      "station_code",
-      "station_custom_name",
-      "fuel_type",
-    ] as const) {
-      if (result.data.suggestions[key])
-        next[key] = String(result.data.suggestions[key].value);
-    }
-    setForm(next);
-    setWarnings([]);
-    setStep(result.data.result_id ? 3 : 2);
-  }
+  const apply = useCallback(
+    (result: Awaited<ReturnType<typeof api<Draft>>>, retry = false) => {
+      setDraft(result);
+      setVehicle(result.data.vehicle_id);
+      const next = emptyForm();
+      for (const key of [
+        "date",
+        "liters",
+        "total_amount",
+        "odometer_km",
+        "station_code",
+        "station_custom_name",
+        "fuel_type",
+      ] as const) {
+        if (result.data.suggestions[key])
+          next[key] = String(result.data.suggestions[key].value);
+      }
+      if (retry) {
+        // Nový průchod nesmí zahodit ruční opravy, poznámku ani plnou nádrž.
+        for (const key of [
+          "date",
+          "liters",
+          "total_amount",
+          "odometer_km",
+          "fuel_type",
+        ] as const) {
+          const original =
+            draft?.data.suggestions[key]?.value ??
+            (key === "date" ? today() : "");
+          if (form[key] !== original || !next[key]) next[key] = form[key];
+        }
+        if (
+          !next.station_code ||
+          form.station_code !==
+            (draft?.data.suggestions.station_code?.value ?? "") ||
+          form.station_custom_name !==
+            (draft?.data.suggestions.station_custom_name?.value ?? "")
+        ) {
+          next.station_code = form.station_code;
+          next.station_custom_name = form.station_custom_name;
+        }
+        next.note = form.note;
+        next.is_full_tank = form.is_full_tank;
+      }
+      setForm(next);
+      setWarnings([]);
+      setStep(result.data.result_id ? 3 : 2);
+    },
+    [draft, form],
+  );
   useEffect(() => {
     if (pending.data && loaded.current !== pending.data.data.id) {
       loaded.current = pending.data.data.id;
       apply(pending.data);
     }
-  }, [pending.data]);
+  }, [pending.data, apply]);
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (step === 2 && (form.liters || form.total_amount)) {
@@ -219,7 +227,7 @@ export function ReceiptWizard() {
       setStep(3);
       setWarnings([]);
       await Promise.all(
-        ["refuelings", "analytics", "family-drafts"].map((key) =>
+        ["refuelings", "analytics", "family-drafts", "vehicles"].map((key) =>
           client.invalidateQueries({ queryKey: [key] }),
         ),
       );
@@ -409,6 +417,7 @@ export function ReceiptWizard() {
                           `family/receipts/${draft.data.id}/recognize/`,
                           { method: "POST", body: {}, etag: draft.etag! },
                         ),
+                        true,
                       );
                       setNotice("");
                     } catch (e) {
@@ -443,151 +452,24 @@ export function ReceiptWizard() {
               {draft && !notice && (
                 <p className="family-scan-status" role="status">
                   <Sparkles size={16} />
-                  {Object.keys(draft.data.suggestions).length
-                    ? "Zkontrolujte předvyplněné návrhy a doplňte chybějící údaje."
-                    : "Z fotky se nepodařilo přečíst údaje. Zkuste ji přečíst znovu nebo vyplňte údaje ručně."}
+                  {Number(draft.data.suggestions.liters?.confidence) <= 35
+                    ? "Množství není dobře čitelné. Před uložením pečlivě zkontrolujte litry podle účtenky."
+                    : Object.keys(draft.data.suggestions).length
+                      ? "Zkontrolujte předvyplněné návrhy a doplňte chybějící údaje."
+                      : "Z fotky se nepodařilo přečíst údaje. Zkuste ji přečíst znovu nebo vyplňte údaje ručně."}
                 </p>
               )}
-              <label className="family-field">
-                Datum tankování
-                <input
-                  required
-                  type="date"
-                  max={today()}
-                  value={form.date}
-                  disabled={busy}
-                  onChange={(e) => change("date", e.target.value)}
-                />
-              </label>
-              <div className="family-form-pair">
-                <label className="family-field">
-                  Natankováno (l)
-                  <input
-                    required
-                    inputMode="decimal"
-                    placeholder="např. 42,5"
-                    value={form.liters}
-                    disabled={busy}
-                    onChange={(e) => change("liters", e.target.value)}
-                  />
-                </label>
-                <label className="family-field">
-                  Zaplaceno (Kč)
-                  <input
-                    required
-                    inputMode="decimal"
-                    placeholder="např. 1 650"
-                    value={form.total_amount}
-                    disabled={busy}
-                    onChange={(e) =>
-                      change("total_amount", e.target.value.replace(/\s/g, ""))
-                    }
-                  />
-                </label>
-              </div>
-              <label className="family-field">
-                Tachometr (km)
-                <input
-                  inputMode="numeric"
-                  placeholder="Nepovinné, pomůže se spotřebou"
-                  value={form.odometer_km}
-                  disabled={busy}
-                  onChange={(e) => change("odometer_km", e.target.value)}
-                />
-              </label>
-              <label className="family-checkbox">
-                <input
-                  type="checkbox"
-                  checked={form.is_full_tank}
-                  disabled={busy}
-                  onChange={(e) => change("is_full_tank", e.target.checked)}
-                />
-                <span>
-                  Natankováno do plné
-                  <small>Zaškrtněte jen při skutečně plné nádrži.</small>
-                </span>
-              </label>
-              <details
-                className="family-extra"
-                open={
+              <ReceiptFields
+                form={form}
+                busy={busy}
+                change={change}
+                showExtra={
                   !!(
                     draft?.data.suggestions.fuel_type ||
                     draft?.data.suggestions.station_code
                   )
                 }
-              >
-                <summary>
-                  Palivo, stanice a poznámka
-                  <ChevronDown size={15} />
-                </summary>
-                <label className="family-field">
-                  Druh paliva
-                  <select
-                    value={form.fuel_type}
-                    disabled={busy}
-                    onChange={(e) => change("fuel_type", e.target.value)}
-                  >
-                    <option value="">Podle nastavení auta</option>
-                    <option value="PETROL">Benzín</option>
-                    <option value="DIESEL">Nafta</option>
-                    <option value="LPG">LPG</option>
-                    <option value="ETHANOL">Ethanol</option>
-                    <option value="OTHER_LIQUID">Jiné kapalné palivo</option>
-                  </select>
-                </label>
-                <label className="family-field">
-                  Čerpací stanice
-                  <select
-                    value={form.station_code}
-                    disabled={busy}
-                    onChange={(e) => {
-                      change("station_code", e.target.value);
-                      change("station_custom_name", "");
-                    }}
-                  >
-                    {[
-                      "",
-                      "ORLEN",
-                      "SHELL",
-                      "MOL",
-                      "OMV",
-                      "EUROOIL",
-                      "TANK_ONO",
-                      "OTHER",
-                    ].map((code) => (
-                      <option value={code} key={code}>
-                        {code === "OTHER"
-                          ? "Jiná stanice"
-                          : code.replace("_", " ") || "Nevybráno"}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {form.station_code === "OTHER" && (
-                  <label className="family-field">
-                    Název čerpací stanice
-                    <input
-                      required
-                      maxLength={120}
-                      value={form.station_custom_name}
-                      disabled={busy}
-                      onChange={(e) =>
-                        change("station_custom_name", e.target.value)
-                      }
-                    />
-                  </label>
-                )}
-                <label className="family-field">
-                  Poznámka
-                  <textarea
-                    aria-label="Poznámka"
-                    maxLength={2000}
-                    disabled={busy}
-                    value={form.note}
-                    onChange={(e) => change("note", e.target.value)}
-                  />
-                </label>
-              </details>
+              />
               <ErrorMessage>{error}</ErrorMessage>
               {warnings.length > 0 && (
                 <div className="family-warning">

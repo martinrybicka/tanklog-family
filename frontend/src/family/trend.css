@@ -1,0 +1,216 @@
+.trend {
+  margin-bottom: 24px;
+}
+.trend h2,
+.trend-detail a,
+.trend-metrics span,
+.trend-controls,
+.trend-controls button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.trend h2 svg,
+.trend-metrics svg {
+  color: var(--family-accent);
+}
+.trend .family-history-filter {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.trend .family-history-filter select {
+  min-width: 0;
+  max-width: 100%;
+}
+.trend-modes {
+  display: inline-flex;
+  background: var(--family-bg);
+  border-radius: 14px;
+  padding: 4px;
+}
+.trend-modes button {
+  border: 0;
+  background: transparent;
+  color: var(--family-muted);
+  padding: 0 15px;
+  min-height: 38px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.trend-modes button[aria-pressed="true"] {
+  background: var(--family-surface);
+  color: var(--family-accent);
+  box-shadow: 0 2px 6px #161c4020;
+}
+.trend-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(295px, 1fr);
+  align-items: center;
+  gap: 32px;
+  margin-top: 18px;
+}
+.trend-chart {
+  display: flex;
+  gap: 12px;
+  height: 158px;
+  margin: 12px 0 34px;
+  font-size: 12px;
+  color: var(--family-muted);
+  font-variant-numeric: tabular-nums;
+}
+.trend-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  margin: -8px 0;
+}
+.trend-plot {
+  position: relative;
+  flex: 1;
+  border-block: 1px solid var(--family-line);
+  color: var(--family-accent);
+  background: linear-gradient(
+    transparent 49.5%,
+    var(--family-line) 50%,
+    transparent 50.5%
+  );
+}
+.trend-plot svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.trend-dates {
+  position: absolute;
+  inset: auto 0 -27px;
+  display: flex;
+  justify-content: space-between;
+  color: var(--family-muted);
+}
+.trend-dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  color: inherit;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+.trend-dot:after {
+  content: "";
+  width: 11px;
+  height: 11px;
+  background: var(--family-surface);
+  border: 3px solid currentColor;
+  border-radius: 50%;
+}
+.trend-dot[aria-pressed="true"]:after,
+.trend-dot:hover:after {
+  background: currentColor;
+  box-shadow: 0 0 0 6px color-mix(in srgb, currentColor 16%, transparent);
+  width: 14px;
+  height: 14px;
+}
+.trend-guide {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px dashed currentColor;
+  opacity: 0.5;
+}
+.trend-detail {
+  border-radius: 16px;
+  background: linear-gradient(125deg, var(--family-soft), var(--family-bg));
+  padding: 14px;
+  text-align: center;
+  display: grid;
+  gap: 13px;
+}
+.trend-controls {
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+}
+.trend-controls button {
+  background: var(--family-surface);
+  border: 1px solid var(--family-line);
+  color: var(--family-text);
+  border-radius: 11px;
+  justify-content: center;
+  min-width: 38px;
+  min-height: 38px;
+}
+.trend-detail strong {
+  font-size: 32px;
+  letter-spacing: -0.04em;
+}
+.trend-detail strong small {
+  font-size: 15px;
+  letter-spacing: normal;
+}
+.trend-metrics,
+.trend-detail a {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+.trend-detail a {
+  color: var(--family-accent);
+  gap: 6px;
+  min-height: 32px;
+}
+.trend .trend-hint {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--family-muted);
+  margin-top: 16px;
+}
+.family-attach,
+.family-suggestions {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-bottom: 20px;
+  text-align: left;
+}
+.family-attach input {
+  width: 100%;
+  min-width: 0;
+}
+.family-detail > .family-primary {
+  margin-top: 18px;
+}
+@media (max-width: 820px) {
+  .trend-body {
+    grid-template-columns: 100%;
+    gap: 16px;
+  }
+  .trend .family-section-heading {
+    flex-wrap: wrap;
+  }
+  .trend-modes {
+    display: flex;
+  }
+  .trend-modes button {
+    flex: auto;
+    padding: 0 5px;
+    font-size: 12px;
+  }
+  .trend-chart {
+    height: 137px;
+  }
+  .trend-detail {
+    padding: 10px;
+  }
+  .trend-metrics {
+    gap: 9px;
+  }
+}

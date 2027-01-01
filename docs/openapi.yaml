@@ -1945,6 +1945,27 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/vehicles/{vehicle_id}/fuel-trend/:
+    get:
+      operationId: vehicles_fuel_trend_retrieve
+      parameters:
+      - in: path
+        name: vehicle_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - vehicles
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FuelTrendOutput'
+          description: ''
   /api/v1/vehicles/{vehicle_id}/imports/:
     get:
       operationId: vehicles_imports_retrieve
@@ -2795,6 +2816,25 @@ components:
       - liters
       - purchase_cost_czk_100km
       - valid_intervals
+    FuelTrendOutput:
+      type: object
+      properties:
+        purchases:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendPurchaseOutput'
+        measurements:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendMeasurementOutput'
+        reasons:
+          type: array
+          items:
+            type: string
+      required:
+      - measurements
+      - purchases
+      - reasons
     ImportInput:
       type: object
       properties:
@@ -3566,6 +3606,75 @@ components:
       required:
       - current_password
       - new_owner_id
+    TrendMeasurementOutput:
+      type: object
+      properties:
+        start_date:
+          type: string
+          format: date
+          nullable: true
+        end_date:
+          type: string
+          format: date
+        end_id:
+          type: string
+          format: uuid
+        fuel_type:
+          type: string
+        days:
+          type: integer
+          nullable: true
+        liters:
+          type: string
+        distance_km:
+          type: integer
+          nullable: true
+        consumption_l_100km:
+          type: string
+      required:
+      - consumption_l_100km
+      - days
+      - distance_km
+      - end_date
+      - end_id
+      - fuel_type
+      - liters
+      - start_date
+    TrendPurchaseOutput:
+      type: object
+      properties:
+        start_date:
+          type: string
+          format: date
+          nullable: true
+        end_date:
+          type: string
+          format: date
+        end_id:
+          type: string
+          format: uuid
+        fuel_type:
+          type: string
+        days:
+          type: integer
+          nullable: true
+        liters:
+          type: string
+        distance_km:
+          type: integer
+          nullable: true
+        purchased_l_100km:
+          type: string
+          nullable: true
+      required:
+      - days
+      - distance_km
+      - end_date
+      - end_id
+      - fuel_type
+      - liters
+      - purchased_l_100km
+      - start_date
     UnitEnum:
       enum:
       - kg

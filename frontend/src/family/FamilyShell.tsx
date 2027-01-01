@@ -9,7 +9,13 @@ import {
   Settings2,
   ShieldCheck,
 } from "lucide-react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { api, errorText, forgetCsrf } from "../lib/api";
 import { announceLogout } from "../lib/sessionEvents";
 import { clearOutbox } from "../lib/outbox";
@@ -19,6 +25,7 @@ import type { Session } from "../lib/types";
 import "./family.css";
 
 export function FamilyShell({ user }: { user: Session }) {
+  const location = useLocation();
   const client = useQueryClient();
   const navigate = useNavigate();
   const [error, setError] = useState("");
@@ -53,7 +60,7 @@ export function FamilyShell({ user }: { user: Session }) {
             Historie
           </NavLink>
         </nav>
-        <details className="family-account">
+        <details className="family-account" key={location.key}>
           <summary>
             <span className="family-avatar">
               {name.slice(0, 1).toUpperCase()}

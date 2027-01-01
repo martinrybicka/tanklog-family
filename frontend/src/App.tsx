@@ -2,12 +2,14 @@ import { FamilyShell } from "./family/FamilyShell";
 import { FamilyHome } from "./family/Home";
 import { ReceiptWizard } from "./family/ReceiptWizard";
 import { FamilyHistory, FamilyReceiptDetail } from "./family/History";
+import { FamilyEdit } from "./family/Edit";
 import { FamilyAdmin } from "./family/Admin";
 import { useQuery } from "@tanstack/react-query";
 import { Bootstrap, setupStatus } from "./pages/Bootstrap";
 import { Offline } from "./pages/Offline";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowLeft,
   CarFront,
   Fuel,
   LayoutDashboard,
@@ -28,6 +30,7 @@ import {
   Route,
   Routes,
   useNavigate,
+  useParams,
   useLocation,
 } from "react-router-dom";
 import { Button, ErrorMessage, Loading, Logo } from "./components/ui";
@@ -115,7 +118,6 @@ function Theme({ value }: { value?: string }) {
 }
 
 function Protected() {
-  const location = useLocation();
   const session = useSession();
   if (session.isPending) return <Loading />;
   if (session.error && !session.data)
@@ -128,15 +130,36 @@ function Protected() {
   if (!session.data) return <Navigate to="/prihlaseni" replace />;
   if (session.data.must_change_password)
     return <Navigate to="/zmena-hesla" replace />;
-  const family =
-    ["/", "/uctenka", "/historie", "/profil", "/rodina"].includes(
-      location.pathname,
-    ) || location.pathname.startsWith("/historie/");
-  return family ? (
-    <FamilyShell user={session.data} />
-  ) : (
-    <Shell user={session.data} />
-  );
+  return <Outlet />;
+}
+
+function Daily() {
+  const { data } = useSession();
+  return data ? <FamilyShell user={data} /> : null;
+}
+
+function Advanced() {
+  const { data } = useSession();
+  const { pathname } = useLocation();
+  const { id } = useParams();
+  if (data?.system_role === "ADMIN") return <Shell user={data} />;
+  // Staré záložky členů rodiny otevřou odpovídající jednoduchou stránku.
+  const path = pathname.toLowerCase().replace(/\/+$/, "");
+  if (path === "/nastaveni") return <Navigate to="/profil" replace />;
+  if (path === "/tankovani/nove") return <Navigate to="/uctenka" replace />;
+  if (path === "/tankovani") return <Navigate to="/historie" replace />;
+  if (id && /^[a-f0-9-]{36}$/i.test(id)) {
+    if (path.startsWith("/tankovani/"))
+      return (
+        <Navigate
+          to={`/historie/${id}${path.endsWith("/upravit") ? "/upravit" : ""}`}
+          replace
+        />
+      );
+    if (path.startsWith("/auta/"))
+      return <Navigate to={`/historie?vehicle_id=${id}`} replace />;
+  }
+  return <Navigate to="/" replace />;
 }
 
 function Shell({ user }: { user: Session }) {
@@ -261,12 +284,21 @@ function Shell({ user }: { user: Session }) {
       </aside>
       <div className="app-body">
         <header className="topbar">
-          <div>
-            <span className="desktop-only">Váš automobilový deník</span>
-            <span className="mobile-only">
-              <Logo />
-            </span>
-          </div>
+          <Link
+            className="family-return"
+            to="/"
+            onClick={(event) => {
+              if (
+                pendingSnapshot().length &&
+                !window.confirm(
+                  "Při návratu se ztratí neuložené offline zápisy. Přesto odejít?",
+                )
+              )
+                event.preventDefault();
+            }}
+          >
+            <ArrowLeft size={17} /> Zpět domů
+          </Link>
           <div className="topbar-actions">
             <span className="local-badge">
               <span />
@@ -459,47 +491,58 @@ export function App() {
           <Route path="/prihlaseni" element={<LoginRoute />} />
           <Route path="/zmena-hesla" element={<PasswordRoute />} />
           <Route element={<Protected />}>
-            <Route index element={<FamilyHome />} />
-            <Route path="prehled" element={<Overview />} />
-            <Route path="uctenka" element={<ReceiptWizard />} />
-            <Route path="historie" element={<FamilyHistory />} />
-            <Route path="historie/:id" element={<FamilyReceiptDetail />} />
-            <Route path="rodina" element={<FamilyAdmin />} />
-            <Route path="profil" element={<Profile />} />
-            <Route path="nastaveni" element={<Profile />} />
-            <Route path="tankovani" element={<Refuelings />} />
-            <Route path="tankovani/nove" element={<RefuelingEditor />} />
-            <Route path="tankovani/:id" element={<RefuelingDetail />} />
-            <Route path="tankovani/:id/upravit" element={<RefuelingEditor />} />
-            <Route path="auta" element={<Vehicles />} />
-            <Route path="auta/:id/udalosti" element={<Events />} />
-            <Route path="auta/:id/import" element={<ImportHistory />} />
-            <Route path="pripominky" element={<Reminders />} />
-            <Route path="offline" element={<Offline />} />
-            <Route path="auta/nove" element={<VehicleEditor />} />
-            <Route path="auta/:id" element={<VehicleDetail />} />
-            <Route path="auta/:id/statistiky" element={<Overview />} />
-            <Route path="auta/:id/intervaly" element={<Intervals />} />
-            <Route
-              path="auta/:id/intervaly/detail"
-              element={<IntervalDetails />}
-            />
-            <Route path="auta/:id/upravit" element={<VehicleEditor />} />
-            <Route element={<AdminOnly />}>
-              <Route path="administrace/uzivatele" element={<Users />} />
-              <Route path="administrace/vozidla" element={<Vehicles admin />} />
-              <Route path="administrace/audit" element={<Audit />} />
-              <Route path="administrace/system" element={<System />} />
+            <Route element={<Daily />}>
+              <Route index element={<FamilyHome />} />
+              <Route path="uctenka" element={<ReceiptWizard />} />
+              <Route path="historie" element={<FamilyHistory />} />
+              <Route path="historie/:id" element={<FamilyReceiptDetail />} />
+              <Route path="historie/:id/upravit" element={<FamilyEdit />} />
+              <Route path="rodina" element={<FamilyAdmin />} />
+              <Route path="profil" element={<Profile />} />
             </Route>
-            <Route
-              path="*"
-              element={
-                <section className="panel">
-                  <h1>Stránka nebyla nalezena</h1>
-                  <Link to="/">Zpět na přehled</Link>
-                </section>
-              }
-            />
+            <Route element={<Advanced />}>
+              <Route path="prehled" element={<Overview />} />
+              <Route path="nastaveni" element={<Profile />} />
+              <Route path="tankovani" element={<Refuelings />} />
+              <Route path="tankovani/nove" element={<RefuelingEditor />} />
+              <Route path="tankovani/:id" element={<RefuelingDetail />} />
+              <Route
+                path="tankovani/:id/upravit"
+                element={<RefuelingEditor />}
+              />
+              <Route path="auta" element={<Vehicles />} />
+              <Route path="auta/:id/udalosti" element={<Events />} />
+              <Route path="auta/:id/import" element={<ImportHistory />} />
+              <Route path="pripominky" element={<Reminders />} />
+              <Route path="offline" element={<Offline />} />
+              <Route path="auta/nove" element={<VehicleEditor />} />
+              <Route path="auta/:id" element={<VehicleDetail />} />
+              <Route path="auta/:id/statistiky" element={<Overview />} />
+              <Route path="auta/:id/intervaly" element={<Intervals />} />
+              <Route
+                path="auta/:id/intervaly/detail"
+                element={<IntervalDetails />}
+              />
+              <Route path="auta/:id/upravit" element={<VehicleEditor />} />
+              <Route element={<AdminOnly />}>
+                <Route path="administrace/uzivatele" element={<Users />} />
+                <Route
+                  path="administrace/vozidla"
+                  element={<Vehicles admin />}
+                />
+                <Route path="administrace/audit" element={<Audit />} />
+                <Route path="administrace/system" element={<System />} />
+              </Route>
+              <Route
+                path="*"
+                element={
+                  <section className="panel">
+                    <h1>Stránka nebyla nalezena</h1>
+                    <Link to="/">Zpět na přehled</Link>
+                  </section>
+                }
+              />
+            </Route>
           </Route>
         </Routes>
       </Suspense>

@@ -201,23 +201,23 @@ test("sdílené tankování: přispěvatel upravuje jen vlastní, archivace a od
       driver.getByRole("heading", { name: /Dobrý den/ }),
     ).toBeVisible();
     await driver.goto(`/tankovani/nove?vehicle_id=${vehicle.id}`);
-    await expect(driver.getByLabel("Datum *")).not.toHaveValue("");
-    await driver.getByLabel("Datum *").fill("2026-01-11");
-    await driver.getByLabel("Litry *").fill("20");
-    await driver.getByLabel("Přesná částka z účtenky (Kč)").fill("680");
-    await driver.getByLabel("Tachometr (km)").fill("300");
+    await expect(driver).toHaveURL(/\/uctenka$/);
     await driver
-      .getByRole("button", { name: "Uložit tankování", exact: true })
+      .getByRole("button", { name: "Nemám účtenku, doplním ručně" })
       .click();
-    await expect(
-      driver.getByRole("heading", { name: "Detail tankování" }),
-    ).toBeVisible();
+    await driver.getByLabel("Datum tankování").fill("2026-01-11");
+    await driver.getByLabel("Natankováno (l)").fill("20");
+    await driver.getByLabel("Zaplaceno (Kč)").fill("680");
+    await driver.getByLabel("Tachometr (km)").fill("300");
+    await driver.getByRole("button", { name: "Potvrdit a uložit" }).click();
+    await driver.getByRole("link", { name: "Prohlédnout tankování" }).click();
+    await expect(driver).toHaveURL(/\/historie\/[0-9a-f-]+$/);
     const ownPath = new URL(driver.url()).pathname;
     await expect(
-      driver.getByRole("link", { name: "Upravit tankování", exact: true }),
+      driver.getByRole("link", { name: "Opravit údaje" }),
     ).toBeVisible();
     await expect(
-      driver.getByRole("button", { name: "Smazat tankování", exact: true }),
+      driver.getByRole("button", { name: "Smazat tankování a účtenku" }),
     ).toBeVisible();
     await driver.getByLabel("Přiložit účtenku", { exact: true }).setInputFiles({
       name: "synthetic.png",
@@ -228,20 +228,28 @@ test("sdílené tankování: přispěvatel upravuje jen vlastní, archivace a od
       .getByRole("button", { name: "Nahrát účtenku", exact: true })
       .click();
     await expect(
-      driver.getByRole("img", { name: "Náhled účtenky" }),
+      driver.getByRole("img", { name: "Uložená účtenka tankování" }),
     ).toBeVisible();
-    await driver
-      .getByRole("link", { name: "Upravit tankování", exact: true })
-      .click();
-    await driver.getByLabel("Přesná částka z účtenky (Kč)").fill("675");
+    await driver.getByRole("link", { name: "Opravit údaje" }).click();
+    await expect(
+      driver.getByRole("navigation", { name: "Rodinná navigace" }),
+    ).toBeVisible();
+    await driver.getByLabel("Zaplaceno (Kč)").fill("675");
     await driver
       .getByRole("button", { name: "Uložit změny", exact: true })
       .click();
-    await expect(driver.getByRole("heading", { name: "675 Kč" })).toBeVisible();
-    await driver.goto(`/tankovani/${otherRecord.id}`);
+    await expect(driver.getByText("675,00 Kč", { exact: true })).toBeVisible();
     await expect(
-      driver.getByRole("link", { name: "Upravit tankování", exact: true }),
+      driver.getByRole("img", { name: "Uložená účtenka tankování" }),
+    ).toBeVisible();
+    await driver.goto(`/tankovani/${otherRecord.id}`);
+    await expect(driver).toHaveURL(new RegExp(`/historie/${otherRecord.id}$`));
+    await expect(driver.getByText("350,00 Kč", { exact: true })).toBeVisible();
+    await expect(
+      driver.getByRole("link", { name: "Opravit údaje" }),
     ).toHaveCount(0);
+    await driver.goto(`/historie/${otherRecord.id}/upravit`);
+    await expect(driver).toHaveURL(new RegExp(`/historie/${otherRecord.id}$`));
     const current = await page.request.get(`/api/v1/vehicles/${vehicle.id}/`);
     const csrf = await (await page.request.get("/api/v1/auth/csrf/")).json();
     expect(
@@ -256,11 +264,11 @@ test("sdílené tankování: přispěvatel upravuje jen vlastní, archivace a od
       ).status(),
     ).toBe(200);
     await driver.goto(ownPath);
-    await expect(driver.getByRole("heading", { name: "675 Kč" })).toBeVisible();
+    await expect(driver.getByText("675,00 Kč", { exact: true })).toBeVisible();
     await expect(
-      driver.getByRole("link", { name: "Upravit tankování", exact: true }),
+      driver.getByRole("link", { name: "Opravit údaje", exact: true }),
     ).toHaveCount(0);
-    await page.goto(ownPath);
+    await page.goto(ownPath.replace("/historie/", "/tankovani/"));
     await expect(
       page.getByRole("link", { name: "Upravit tankování", exact: true }),
     ).toBeVisible();

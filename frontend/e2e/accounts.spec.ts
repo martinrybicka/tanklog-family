@@ -13,7 +13,8 @@ async function signIn(page: Page, username = admin, secret = password) {
 }
 
 async function signOut(page: Page) {
-  await page.goto("/prehled");
+  await page.goto("/");
+  await page.locator(".family-account summary").click();
   await page.getByRole("button", { name: /^Odhlásit se/ }).click();
   await expect(page).toHaveURL(/\/prihlaseni$/);
 }

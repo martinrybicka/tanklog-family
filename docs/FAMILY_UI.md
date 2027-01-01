@@ -6,7 +6,7 @@ Samostatný pokyn uživatele z 4. 11. 2026: zachovat plnou verzi a vytvořit jed
 
 - Původní kompletní aplikace: větev `codex/tanklog-kompletni-faze-8`, commit `4f43558`.
 - Nové rozhraní: větev `codex/rodinne-rozhrani`, stejný React/Django/PostgreSQL projekt.
-- Podrobný dashboard dál běží na `/prehled`, původní auta/tankování/servis/import a administrace mají dosavadní cesty. Každodenní práce začíná na `/`.
+- Pouze správcům je dostupný podrobný dashboard na `/prehled`, původní auta/tankování/servis/import a administrace mají dosavadní cesty. Každodenní práce začíná na `/`.
 - Návrat k původnímu zdroji po uložení vlastní práce: `git switch codex/tanklog-kompletni-faze-8`. Návrat do nové varianty: `git switch codex/rodinne-rozhrani`. Nemažte DB ani nevracejte migrace kvůli prohlídce starého UI; nové tabulky mohou v DB zůstat.
 
 ## Co je implementované
@@ -17,12 +17,19 @@ Samostatný pokyn uživatele z 4. 11. 2026: zachovat plnou verzi a vytvořit jed
 4. Předvyplněné auto od správce, při jediném dostupném autě automatická volba; datum je předvyplněné. Uživatel kontroluje datum/litry/částku, může doplnit km a plnou nádrž. Částka účtenky má nadále přednost, chybějící km a další varování musí potvrdit.
 5. Ruční cesta bez účtenky a fallback při nefunkčním OCR. Neúspěšný upload ani opakované potvrzení nevytváří duplicity. Přečtení podléhá původním lokálním limitům, nikoli cloudové službě.
 6. Fotka a uložené návrhy OCR čekají v PostgreSQL i po odhlášení nebo na jiném zařízení; Domů nabídne pokračování. Neuložené ruční opravy polí se zatím neautosavují, při reloadu/zavření se ztratí.
-7. Jednoduchá historie s filtrem auta a stránkováním, čitelný detail a soukromá účtenka. Oprava již uloženého záznamu používá dosavadní úplný formulář, aby se zachovala jeho pravidla.
+7. Jednoduchá historie s filtrem auta a stránkováním, čitelný detail a soukromá účtenka. Oprava probíhá přímo na /historie/:id/upravit se stejnými poli jako při přidání účtenky.
 8. Správa rodiny jen pro ADMIN: odkazy na účty, auta/granty a podrobné přehledy; vyhledání člena a nastavení jeho výchozího auta. Nastavení platí na všech zařízeních, nepřidává práva a server nepovolí auto bez přístupu či zápisového oprávnění.
 9. Původní bezpečnost, aktivní účet, omezená session, CSRF, objektová oprávnění, Decimal, varování, zámky, ETag a idempotence se používají i na nové cestě. Soukromá data nejsou v localStorage/IndexedDB/SW cache.
 10. Nginx dává novému upload endpointu stejný omezený 12 MiB průchod jako původním účtenkám; aplikační limit je 10 MiB/24 MP. Ostatní API dál používá limit 1 MiB.
 
-## Skutečné ověření
+## Graf, opravy a oddělení správy
+
+- Na Domů vyberte auto v kartě Vývoj spotřeby. Přednost má výchozí vozidlo člena, potom auto z posledního tankování. Klepněte na bod nebo šipku. Vybraná karta ukazuje litry, km, počet dní, druh paliva a odkaz na tankování.
+- Spotřeba vyžaduje dvě plná tankování s tachometrem. Při menším množství podkladů je dostupný zvlášť přepočet nákupu na 100 km a pohled Litry. Plné nádrže se samy nedoplňují.
+- Historie → tankování → Opravit údaje. Fotku chybějící u ručního zápisu lze přiložit. OCR nad již uloženým snímkem nabídne jednotlivá pole, která lze převzít nebo opravit. Čtenář nemůže měnit záznamy, přispěvatel upravuje pouze své na aktivním autě.
+- Odkaz na auto otevře členovi filtrovanou historii. Původní cesty včetně /prehled, /auta, /tankovani a administrace se členovi přesměrují do rodinné části. Správce se ze všech podrobných stránek vrátí přes Zpět domů v horní liště.
+
+## Skutečné ověření původní verze
 
 | Kontrola | Výsledek |
 | --- | --- |
@@ -92,7 +99,7 @@ Pro opětovný testovací náhled nahraďte explicitně DB názvem `tanklog_e2e`
 
 OCR zůstává pomocník s povinnou kontrolou, skutečné fotografie mohou potřebovat ruční opravu. Podporuje JPEG/PNG, nikoli HEIC/PDF; fyzický fotoaparát telefonu a reálná čtečka nebyly tímto headless testem ověřené. Vyzkoušena je vlastní syntetická česká účtenka.
 
-Nehotové návrhy zatím nemají automatickou retenci, seznam nabízí nejnovějších 20 a dokončené podklady zůstávají vedle přílohy v DB. Ruční změny polí nejsou automaticky ukládané; trvale uložené jsou fotografie a původní OCR návrhy, pak potvrzený záznam. Již uložená tankování se opravují původním formulářem. Plná správa účtů/grantů stále používá existující administrační obrazovky.
+Nehotové návrhy zatím nemají automatickou retenci, seznam nabízí nejnovějších 20 a dokončené podklady zůstávají vedle přílohy v DB. Ruční změny polí nejsou automaticky ukládané; trvale uložené jsou fotografie a původní OCR návrhy, pak potvrzený záznam. Uložená tankování se opravují v rodinné historii. Plná správa účtů/grantů stále používá existující administrační obrazovky.
 
 Docker/Linux image, vzdálený CI, skutečné nasazení a živé VIN/foto propojení zůstávají v dříve popsaném stavu, nejsou touto UI úpravou ověřené ani povolené. Běží jen místní náhled; pro dokončení nebyly použité skutečné doklady ani produkční data.
 

@@ -141,8 +141,18 @@ test("sdílení VIEWER/CONTRIBUTOR, převod a odebrání přístupu", async ({
     );
     await signIn(owner, names[0]);
     const name = `Sdílené auto ${suffix}`;
-    const path = await createCar(owner, name);
-    const id = path.split("/").pop()!;
+    const created = await write(owner.request, "vehicles/", {
+      name,
+      make: "Škoda",
+      model: "Octavia",
+      initial_odometer_km: 120000,
+      fuel_type: "PETROL",
+    });
+    expect(created.status()).toBe(201);
+    const { id } = await created.json();
+    const path = `/auta/${id}`;
+    await owner.goto(path);
+    await expect(owner).toHaveURL(/\/historie\?vehicle_id=/);
     await page.goto(path);
     for (const [username, role] of [
       [names[1], "VIEWER"],
@@ -185,7 +195,14 @@ test("sdílení VIEWER/CONTRIBUTOR, převod a odebrání přístupu", async ({
       await expect(
         target.getByText(`Sdílené auto · ${role}`, { exact: true }),
       ).toBeVisible();
+      await expect(target).toHaveURL(/\/$/);
       await target.getByRole("link", { name, exact: true }).click();
+      await expect(target).toHaveURL(
+        new RegExp(`/historie\\?vehicle_id=${id}$`),
+      );
+      await expect(
+        target.getByRole("navigation", { name: "Rodinná navigace" }),
+      ).toBeVisible();
       await expect(
         target.getByRole("link", { name: "Upravit údaje" }),
       ).toHaveCount(0);
@@ -219,10 +236,18 @@ test("sdílení VIEWER/CONTRIBUTOR, převod a odebrání přístupu", async ({
       page.getByText("Vlastnictví bylo převedeno.", { exact: true }),
     ).toBeVisible();
     await contributor.reload();
+    expect(
+      (await (await contributor.request.get(`/api/v1/vehicles/${id}/`)).json())
+        .effective_role,
+    ).toBe("OWNER");
     await expect(
-      contributor.getByRole("link", { name: "Upravit údaje" }),
+      contributor.getByRole("navigation", { name: "Rodinná navigace" }),
     ).toBeVisible();
     await owner.reload();
+    expect(
+      (await (await owner.request.get(`/api/v1/vehicles/${id}/`)).json())
+        .effective_role,
+    ).toBe("VIEWER");
     await expect(
       owner.getByRole("link", { name: "Upravit údaje" }),
     ).toHaveCount(0);
@@ -234,7 +259,9 @@ test("sdílení VIEWER/CONTRIBUTOR, převod a odebrání přístupu", async ({
       .click();
     await expect(row).toHaveCount(0);
     await viewer.reload();
-    await expect(viewer.getByRole("alert")).toBeVisible();
+    await expect(
+      viewer.getByRole("navigation", { name: "Rodinná navigace" }),
+    ).toBeVisible();
     expect((await viewer.request.get(`/api/v1/vehicles/${id}/`)).status()).toBe(
       404,
     );

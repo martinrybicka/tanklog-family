@@ -37,6 +37,16 @@ test("rodina: fotka jako první, skutečné OCR, návrat k návrhu a uložení",
   await expect(page.getByRole("link", { name: "Správa rodiny" })).toHaveCount(
     0,
   );
+  await page.goto("/prehled");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole("navigation", { name: "Rodinná navigace" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Předchozí bod" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Předchozí bod" }).click();
+  await expect(page.getByText("600 km", { exact: true })).toBeVisible();
   await audit(page);
   await page.screenshot({
     path: `../.runtime/family-home-${info.project.name}.png`,
@@ -95,6 +105,14 @@ test("rodina: fotka jako první, skutečné OCR, návrat k návrhu a uložení",
     page.getByRole("img", { name: "Uložená účtenka tankování" }),
   ).toBeVisible();
   await audit(page);
+  await page.getByRole("link", { name: "Opravit údaje" }).click();
+  await page.getByRole("button", { name: "Přečíst znovu" }).click();
+  await expect(
+    page.getByRole("button", { name: /Litry · 10,500/ }),
+  ).toBeVisible();
+  await page.getByLabel("Poznámka").fill("Doplněno členem rodiny");
+  await page.getByRole("button", { name: "Uložit změny" }).click();
+  await expect(page.getByText("Doplněno členem rodiny")).toBeVisible();
   await page.goto("/rodina");
   await expect(page).toHaveURL(/\/$/);
 });
@@ -122,6 +140,11 @@ test("rodina: správce nastaví předvybrané auto", async ({ page }, info) => {
   test.skip(!fixtures, "Vyžaduje syntetickou rodinu.");
   const fixture = fixtures![info.project.name];
   await login(page, "e2e-admin");
+  await page.goto("/prehled");
+  await page.getByRole("link", { name: "Zpět domů", exact: true }).click();
+  await expect(
+    page.getByRole("navigation", { name: "Rodinná navigace" }),
+  ).toBeVisible();
   await page.goto("/rodina");
   await page.getByLabel("Najít člena rodiny").fill(fixture.user);
   const member = page

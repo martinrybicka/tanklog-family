@@ -175,7 +175,7 @@ Offline fronta je modulová paměť aktuálního okna (20 nových tankování), 
 
 ## Rodinné rozhraní
 
-Frontend `src/family` má samostatný shell a úvodní/účtenkové/historické/administrační obrazovky; používá stejné API/session/CSRF a existující React Query/ikony. Není to další aplikace ani databáze. Starý shell a nástroje dál fungují na původních cestách, podrobný úvod je přesunutý na `/prehled`; `/` je rodinná domovská stránka.
+Frontend `src/family` má samostatný shell a úvodní/účtenkové/historické/administrační obrazovky; používá stejné API/session/CSRF a existující React Query/ikony. Není to další aplikace ani databáze. Původní podrobné cesty včetně `/prehled` mají společnou rodičovskou komponentu Advanced dostupnou jen ADMIN. Ostatní uživatele přesměruje na odpovídající rodinnou stránku. Server samostatně kontroluje oprávnění k objektům, přílohám i grafu. Graf vychází z modulu analytics a nezavádí uložené agregace ani nové tabulky.
 
 Backend `apps/family` doplňuje jen FamilyPreference a ReceiptDraft. Návrh obsahuje ověřený originál/náhled a OCR podklady v DB, před dokončením nevytváří tankování ani náklad. Dokončení používá původní RefuelingInput, služby Decimal/varování, zámky a ukládání ReceiptAttachment ve společné transakci. Autoritativní idempotency UUID vychází z návrhu; retry kontroluje hash potvrzeného těla a vrací stejný výsledek. OCR používá stávající engine/kvótu/sloty; práva se kontrolují i po návratu podprocesu.
 

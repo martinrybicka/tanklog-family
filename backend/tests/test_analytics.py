@@ -395,3 +395,55 @@ def test_create_racing_revoked_grant_never_writes_after_revocation(admin_client,
     assert login(client, "other").status_code == 200
     assert client.get(BASE + f"?{PARAMS}&vehicle_id={car.pk}").status_code == 404
     assert client.get(BASE + f"?{PARAMS}").json()["available_vehicles"] == []
+
+
+def test_family_trend_separates_purchases_and_measured_consumption(admin_client, car, history):
+    path = f"/api/v1/vehicles/{car.id}/fuel-trend/"
+    response = admin_client.get(path)
+    assert response.status_code == 200
+    assert response["Cache-Control"] == "private, no-store"
+    data = response.json()
+    first, second, third = data["purchases"]
+    assert first["days"] is first["distance_km"] is first["purchased_l_100km"] is None
+    assert second["days"] == 1 and second["distance_km"] == 300
+    assert second["purchased_l_100km"] == "6.666667"
+    assert third["days"] == 4 and third["purchased_l_100km"] == "8.333333"
+    assert data["measurements"] == [
+        {
+            "start_date": "2026-01-31",
+            "end_date": "2026-02-05",
+            "end_id": str(history[-1].id),
+            "days": 5,
+            "liters": "45.000",
+            "distance_km": 600,
+            "fuel_type": "PETROL",
+            "consumption_l_100km": "7.500000",
+        }
+    ]
+    history[1].odometer_km = None
+    history[1].save()
+    changed = admin_client.get(path).json()
+    assert changed["measurements"] == data["measurements"]
+    assert all(p["purchased_l_100km"] is None for p in changed["purchases"])
+
+
+@pytest.mark.parametrize(
+    "change", [{"break_before": True}, {"fuel_type": "DIESEL"}, {"odometer_km": 10000}, {"odometer_km": 9900}]
+)
+def test_family_trend_excludes_bad_segments(admin_client, car, history, change):
+    Refueling.objects.filter(pk=history[1].pk).update(**change)
+    data = admin_client.get(f"/api/v1/vehicles/{car.pk}/fuel-trend/").json()
+    assert data["purchases"][1]["purchased_l_100km"] is None
+    assert data["purchases"][1]["liters"] == "20.000"
+
+
+def test_family_trend_requires_vehicle_access(client, car, history, users):
+    login(client, "other")
+    path = f"/api/v1/vehicles/{car.pk}/fuel-trend/"
+    assert client.get(path).status_code == 404
+    grant = VehicleAccess.objects.create(
+        user=users["other"], vehicle=car, role="VIEWER", granted_by=users["admin"]
+    )
+    assert len(client.get(path).json()["purchases"]) == 3
+    grant.delete()
+    assert client.get(path).status_code == 404

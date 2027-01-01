@@ -186,3 +186,27 @@ class DashboardOutput(serializers.Serializer):
     coverage = CoverageOutput()
     charts = ChartsOutput()
     recent_refuelings = RecentRefuelingOutput(many=True)
+
+
+class TrendPointOutput(serializers.Serializer):
+    start_date = serializers.DateField(allow_null=True)
+    end_date = serializers.DateField()
+    end_id = serializers.UUIDField()
+    fuel_type = serializers.CharField()
+    days = serializers.IntegerField(allow_null=True)
+    liters = serializers.CharField()
+    distance_km = serializers.IntegerField(allow_null=True)
+
+
+class TrendPurchaseOutput(TrendPointOutput):
+    purchased_l_100km = serializers.CharField(allow_null=True)
+
+
+class TrendMeasurementOutput(TrendPointOutput):
+    consumption_l_100km = serializers.CharField()
+
+
+class FuelTrendOutput(serializers.Serializer):
+    purchases = TrendPurchaseOutput(many=True)
+    measurements = TrendMeasurementOutput(many=True)
+    reasons = serializers.ListField(child=serializers.CharField())

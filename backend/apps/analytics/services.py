@@ -322,3 +322,56 @@ def intervals(request, params, vehicle_id, detail=False):
                 "history_revision": vehicles_for(request.user).get(pk=vehicle_id).history_revision,
             }
         return [interval_data(i, period) for i in selected]
+
+
+def fuel_trend(request, vehicle_id):
+    """Poslední nákupy a samostatná řada ověřených měření, vždy pro jediné auto."""
+    with snapshot(request):
+        _, _, _, results = load(request, {}, vehicle_id)
+        result = results[0]
+        purchases = []
+        previous = None
+        for row in result.records[-25:]:
+            km = None
+            if (
+                previous
+                and previous.odometer_km is not None
+                and row.odometer_km is not None
+                and row.odometer_km >= previous.odometer_km >= result.context.initial_odometer_km
+            ):
+                km = row.odometer_km - previous.odometer_km
+            comparable = (
+                km
+                and not row.break_before
+                and row.fuel_type == previous.fuel_type
+                and result.status != "UNSUPPORTED"
+                and not {"ODOMETER_DECREASE", "BELOW_INITIAL_ODOMETER"}.intersection(result.reasons)
+            )
+            purchases.append(
+                {
+                    "start_date": previous.date if previous else None,
+                    "end_date": row.date,
+                    "end_id": row.id,
+                    "fuel_type": row.fuel_type,
+                    "days": (row.date - previous.date).days if previous else None,
+                    "liters": number(row.liters, 3),
+                    "distance_km": km,
+                    "purchased_l_100km": number(row.liters / km * 100) if comparable else None,
+                }
+            )
+            previous = row
+        measurements = [
+            {
+                "start_date": interval.start.date,
+                "end_date": interval.end.date,
+                "end_id": interval.end.id,
+                "fuel_type": interval.fuel_type,
+                "days": (interval.end.date - interval.start.date).days,
+                "liters": number(interval.liters, 3),
+                "distance_km": interval.distance_km,
+                "consumption_l_100km": number(interval.consumption),
+            }
+            for interval in result.intervals
+            if interval.valid
+        ]
+        return {"purchases": purchases[-24:], "measurements": measurements[-24:], "reasons": result.reasons}

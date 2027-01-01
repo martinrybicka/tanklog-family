@@ -140,3 +140,16 @@ it("po vyfocení automaticky nahraje fotku, spustí OCR a vyplní návrhy", asyn
     expect.objectContaining({ method: "POST", etag: '"upload:1"' }),
   );
 });
+
+it("nové čtení zachová ruční opravu a plnou nádrž", async () => {
+  setup();
+  const user = userEvent.setup();
+  const liters = await screen.findByLabelText("Natankováno (l)");
+  await user.clear(liters);
+  await user.type(liters, "38,5");
+  const full = screen.getByRole("checkbox", { name: /Natankováno do plné/ });
+  await user.click(full);
+  await user.click(screen.getByRole("button", { name: "Přečíst znovu" }));
+  expect(liters).toHaveValue("38,5");
+  expect(full).toBeChecked();
+});

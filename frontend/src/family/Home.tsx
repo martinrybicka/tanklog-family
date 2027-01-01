@@ -18,6 +18,7 @@ import { api, errorText } from "../lib/api";
 import type { Page, Refueling } from "../lib/types";
 import { ErrorMessage, Loading } from "../components/ui";
 import { dateText, decimalText } from "../features/analytics/format";
+import { FuelTrend } from "./FuelTrend";
 import { familyCars, type Draft } from "./api";
 
 export function RoadIllustration() {
@@ -259,6 +260,12 @@ export function FamilyHome() {
           ))}
         </section>
       )}
+      {!!cars.data?.length && (
+        <FuelTrend
+          cars={cars.data}
+          recentId={recent.data?.data.results[0]?.vehicle_id}
+        />
+      )}
       <div className="family-home-grid">
         <section className="family-card">
           <div className="family-section-heading">
@@ -295,7 +302,7 @@ export function FamilyHome() {
             {cars.isPending ? (
               <Loading />
             ) : cars.data?.length ? (
-              cars.data.slice(0, 3).map((car) => (
+              cars.data.map((car) => (
                 <div key={car.id} className="family-car">
                   <span className="family-car-icon">
                     {car.photo ? (
@@ -314,10 +321,28 @@ export function FamilyHome() {
                   </span>
                   <div>
                     <strong>
-                      <Link to={`/auta/${car.id}`}>{car.name}</Link>
+                      <Link
+                        to={
+                          user?.system_role === "ADMIN"
+                            ? `/auta/${car.id}`
+                            : `/historie?vehicle_id=${car.id}`
+                        }
+                      >
+                        {car.name}
+                      </Link>
                     </strong>
                     <small>
                       {car.make} {car.model}
+                      {["CONTRIBUTOR", "VIEWER"].includes(
+                        car.effective_role,
+                      ) && (
+                        <small>
+                          Sdílené auto ·{" "}
+                          {car.effective_role === "VIEWER"
+                            ? "Čtenář"
+                            : "Přispěvatel"}
+                        </small>
+                      )}
                     </small>
                     <span className="family-car-plate">
                       {car.registration_plate || "Rodinné auto"}

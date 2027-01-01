@@ -104,3 +104,9 @@ Implementované čisté funkce: `build_intervals(vehicle_context, ordered_record
 
 
 Funkce jsou v `backend/apps/analytics/consumption.py`, kalendář v `periods.py`, autorizovaný snapshot a JSON sestavení v `services.py`. DTO jsou frozen dataclasses s tuple kolekcemi. API zaokrouhluje poměry na 6 míst, částky na 2 a litry na 3; mezivýsledky intervalů se před vážením nezaokrouhlují. UI zobrazuje 2 místa HALF_UP, podklady litrů na 3 místa. Rozsah pro nákupní grafy má nejvýše 5 000 skupin. Konkrétní API kontrakt je v API.md a generovaném openapi.yaml.
+
+## Graf na rodinné domovské stránce
+
+Měřená spotřeba přebírá jen platné intervaly z výše uvedeného výpočtu. U samostatného pohledu „Nákup na 100 km“ se litry nákupu B dělí rozdílem tachometrů dvou sousedních nákupů A a B a násobí 100. Při částečném tankování může být v nádrži různé množství zbývajícího paliva. Tento ukazatel se nikdy nepoužívá v měřené spotřebě, průměrech ani porovnání s normou.
+
+Výpočet nákupu vynechá chybějící nebo nekladnou vzdálenost, pokles tachometru v historii, odečet pod počáteční hodnotou, nepodporované vozidlo, chybějící návaznost nebo změnu paliva. Graf nabídne i samotné litry. Čas je rozdíl kalendářních dat v dnech, včetně nuly při více nákupech v jednom dni. Do poměru l/100 km se čas nepřimíchává. Výběr bodu zpřístupní podkladový záznam v rodinné historii.

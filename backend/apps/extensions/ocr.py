@@ -17,7 +17,7 @@ from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 from apps.audit.models import record
 from apps.core.errors import Problem
@@ -38,71 +38,182 @@ def decimal_text(value):
 
 
 FUEL_PATTERNS = {
-    "PETROL": r"\b(?:benz[ií]n|natural)\b",
+    "PETROL": r"\b(?:benz[ií]n|natural|(?:efecta|verva|ba)\s*(?:95|98|100))\b",
     "DIESEL": r"\b(?:nafta|diesel)\b",
     "LPG": r"\b(?:lpg|autoplyn)\b",
     "ETHANOL": r"\b(?:ethanol|e85)\b",
 }
 
 
+TAX_LINE = re.compile(r"\b(?:da[nň]|dph|z[aá]klad|spot[rř]ebn[ií]|storno)\b|/\s*1\s?000\s*l\b", re.I)
+PRODUCT = re.compile(
+    r"(?<![\d.,+\-])(\d{1,4}[.,]\d{1,3})\s*(?:[lI|01]\s*)?[x×*]\s*(?:—-?\s*)?"
+    r"(\d{1,3}(?:[.,]| )\d{2})(?!\d)",
+    re.I,
+)
+COLUMNS = re.compile(
+    r"(?<![\d.,+\-])(\d{1,4}[.,]\d{1,3})\s+(\d{1,3}[.,]\d{2})(?![\d.,])"
+    r"(?:\s+(\d{1,6}[.,]\d{2}))?"
+)
+
+
+def fuel_kinds(text):
+    return {kind for kind, pattern in FUEL_PATTERNS.items() if re.search(pattern, text, re.I)}
+
+
+def consistent_product(quantity, price, amount):
+    # Sloupce s pouhými dvěma desetinnými místy mohou být zaokrouhlené oba.
+    tolerance = quantity * Decimal("0.005") + Decimal("0.01")
+    if quantity.as_tuple().exponent == -2:
+        tolerance += price * Decimal("0.005")
+    return abs(quantity * price - amount) <= tolerance
+
+
 def table_suggestions(lines, found):
-    """U tabulky bez jednotek použijeme jen dvojici ověřenou částkou platby."""
-    if "total_amount" in found:
-        amounts = {Decimal(item["value"]): item for item in found["total_amount"]}
-    else:
-        amounts = {}
-        for text, confidence in lines:
-            match = re.search(r"\bPRODEJ\s*[:=]?\s*(" + MONEY_NUMBER + r")\s*(?:K[čc]|CZK)\b", text, re.I)
-            if match:
-                value = decimal_text(match[1])
-                amounts[Decimal(value)] = {
-                    "value": value,
-                    "confidence": str(min(confidence, 50)),
-                    "source": text[:250],
-                }
-    if len(amounts) != 1:
+    """Potvrzení řádku paliva přes cenu a nezávisle přečtenou částku."""
+    if len({Decimal(item["value"]) for item in found.get("total_amount", [])}) > 1:
         return {}
-    amount, payment = next(iter(amounts.items()))
+    payments = {Decimal(item["value"]): item for item in found.get("total_amount", [])}
     candidates = {}
+    partial = {}
+    evidence = {}
+    for text, confidence in lines:
+        if re.search(r"\bstorno\b", text, re.I):
+            return {}
+        # Rekapitulace DPH může doložit zaplacenou částku pouze shodou s násobením.
+        for value in re.findall(r"(?<![\d.,+\-])(\d{1,6}[.,]\d{2})(?!\d)", text):
+            evidence[Decimal(decimal_text(value))] = {
+                "value": decimal_text(value),
+                "confidence": str(min(confidence, 50)),
+                "source": text[:250],
+            }
+        match = re.search(r"\bPRODEJ\s*[:=]?\s*(" + MONEY_NUMBER + r")\s*(?:K[čc]|CZK)\b", text, re.I)
+        if match and "total_amount" not in found:
+            value = decimal_text(match[1])
+            payments[Decimal(value)] = {
+                "value": value,
+                "confidence": str(min(confidence, 50)),
+                "source": text[:250],
+            }
+    if len(payments) > 1 or len(evidence) > 300:
+        return {}
+    evidence.update(payments)
     for i, (text, confidence) in enumerate(lines):
-        if not re.search(r"\b(?:množství|mnozstvi)\b", text, re.I):
+        if TAX_LINE.search(text):
             continue
-        # OCR může oddělit název paliva a číselné sloupce do několika řádků.
-        window = lines[i + 1 : i + 6]
-        kinds = {
-            kind
-            for line, _ in window
-            for kind, pattern in FUEL_PATTERNS.items()
-            if re.search(pattern, line, re.I)
-        }
-        if len(kinds) != 1:
+        nearby = " ".join(line for line, _ in lines[max(0, i - 3) : i + 2])
+        kinds = fuel_kinds(nearby)
+        if len(kinds) > 1:
             continue
-        for line, row_confidence in window:
-            columns = re.search(r"(?<![\d.,+-])(\d{1,4}[.,]\d{1,3})\s+(\d{1,3}[.,]\d{2})(?![\d.,])", line)
-            if not columns:
+        match = PRODUCT.search(text)
+        if not match:
+            if not re.search(r"mno[zž]stv|dph\s*%|cena\s*/", nearby, re.I) and not (kinds and payments):
                 continue
-            quantity, price = (Decimal(decimal_text(value)) for value in columns.groups())
-            # Cena v tiskovém sloupci může být zaokrouhlená na haléře.
+            match = COLUMNS.search(text)
+            # Nespojujeme předchozí palivo s druhou položkou (např. občerstvením).
+            if kinds and not fuel_kinds(text):
+                before = [line for line, _ in reversed(lines[max(0, i - 3) : i])]
+                fuel_index = next((idx for idx, line in enumerate(before) if fuel_kinds(line)), None)
+                if fuel_index is None or any(COLUMNS.search(line) for line in before[:fuel_index]):
+                    continue
+        if not match:
+            continue
+        quantity = Decimal(decimal_text(match[1]))
+        price = Decimal(match[2].replace(" ", ".").replace(",", "."))
+        if quantity <= 0 or price <= 0:
+            continue
+        # Nepřevádíme jiné nákupy ani částky odhadnuté z ceny na tankování.
+        # Při ztrátě počáteční číslice množství musí souhlasit částka na řádku
+        # i nezávisle přečtená platba. Bez jediné možné opravy se množství nenavrhuje.
+        quantity_text = decimal_text(match[1])
+        if (
+            match.re == COLUMNS
+            and kinds
+            and match[3]
+            and len(payments) == 1
+            and Decimal(decimal_text(match[3])) in payments
+            and re.fullmatch(r"\d\.\d{2}", quantity_text)
+        ):
+            payment = next(iter(payments))
+            options = [Decimal(str(prefix) + quantity_text) for prefix in range(10)]
+            possible = [value for value in options if consistent_product(value, price, payment)]
+            if len(possible) == 1:
+                quantity = possible[0]
+                quantity_text = str(quantity)
+        matches = {
+            value: item
+            for value, item in evidence.items()
+            if value > 0 and consistent_product(quantity, price, value)
+        }
+        # U některých tiskáren je cena za litr před slevou. Použijeme jen
+        # přímo vytištěné množství, žádné dopočítávání ceny ani množství.
+        if not matches and match.re == PRODUCT:
+            repeated = {}
+            if re.search(r"\(\s*\d+[.,]\d{3}", text) and re.search(r"czk|k[čc]", text, re.I):
+                # Celková částka položky nad násobením se musí opakovat i níže.
+                for prev, _ in lines[max(0, i - 2) : i]:
+                    for value in re.findall(r"(?<![\d.,+\-])(\d{1,6}[.,]\d{2})(?!\d)", prev):
+                        amount = Decimal(decimal_text(value))
+                        if amount > price and amount in evidence and evidence[amount]["source"] != prev[:250]:
+                            repeated[amount] = evidence[amount]
+            if len(repeated) == 1:
+                matches = repeated
+            elif kinds and len(payments) == 1 and re.search(r"\d[.,]\d{3}\s*[x×]", text, re.I):
+                matches = payments
+        if len(matches) != 1:
+            # Čitelný sloupec množství, ale nečitelná nebo zlevněná cena.
+            # Jednoznačný řádek musí následovat přímo po názvu paliva.
             if (
-                quantity > 0
-                and price > 0
-                and abs(quantity * price - amount) <= quantity * Decimal("0.005") + Decimal("0.01")
+                not matches
+                and match.re == COLUMNS
+                and kinds
+                and i
+                and fuel_kinds(lines[i - 1][0])
+                and re.search(r"mno[zž]stv", nearby, re.I)
+                and match[3]
+                and "%" in text[: match.start()]
+                and quantity >= 10
+                and len(payments) == 1
             ):
-                kind = next(iter(kinds))
-                candidates[(quantity, kind)] = {
-                    "value": decimal_text(columns[1]),
-                    "source": line[:250],
-                    "confidence": str(min(confidence, row_confidence, 50)),
+                item = {"value": quantity_text, "source": text[:250], "confidence": str(min(confidence, 35))}
+                partial[(quantity, next(iter(kinds)))] = {
+                    "liters": item,
+                    "fuel_type": {**item, "value": next(iter(kinds))},
                 }
+            continue
+        amount, payment = next(iter(matches.items()))
+        if (
+            not kinds
+            and amount not in payments
+            and not (match.re == PRODUCT and re.search(r"czk|k[čc]", text, re.I))
+        ):
+            continue
+        if (
+            match.re == COLUMNS
+            and amount not in payments
+            and (not match[3] or Decimal(decimal_text(match[3])) != amount)
+        ):
+            continue
+        kind = next(iter(kinds), None)
+        item = {
+            "value": quantity_text,
+            "source": text[:250],
+            "confidence": str(min(confidence, 35 if quantity_text != decimal_text(match[1]) else 50)),
+        }
+        candidate = {"liters": item, "total_amount": payment}
+        if kind:
+            candidate["fuel_type"] = {**item, "value": kind}
+        candidates[(quantity, amount, kind)] = candidate
+    if not candidates and len(partial) == 1:
+        return next(iter(partial.values()))
     if len(candidates) != 1:
         return {}
-    (_, kind), quantity = next(iter(candidates.items()))
-    return {"liters": quantity, "fuel_type": {**quantity, "value": kind}, "total_amount": payment}
+    return next(iter(candidates.values()))
 
 
 def fuel_row(text):
     """Množství za názvem paliva; nejednoznačnou číslici 1 ověřuje cena × litry."""
-    if not re.search(r"\b(?:benz[ií]n|nafta|diesel|natural|lpg|autoplyn|ethanol|e85)\b", text, re.I):
+    if not fuel_kinds(text):
         return {}
     quantity = re.search(
         r"(?<![\d.,+-])(\d{1,4}[.,]\d{1,3})\s*(lit(?:ru|rů|ry)?|[lI1|])\.?(?=\s|$)", text, re.I
@@ -157,8 +268,11 @@ def parse_tsv(tsv):
     for tokens in lines.values():
         text = " ".join(word for word, _ in tokens)
         confidence = round(min(value for _, value in tokens), 1)
+        text = re.sub(r"(?<=\d),\s+(?=\d)", ",", text)
         receipt_lines.append((text, confidence))
         for field, pattern in patterns.items():
+            if field == "total_amount" and TAX_LINE.search(text):
+                continue
             match = re.search(pattern, text, re.I)
             if match:
                 value = decimal_text(match[1])
@@ -210,7 +324,9 @@ def parse_tsv(tsv):
                     "source": text[:250],
                 }
             )
-        match = re.search(r"\b(\d{1,2})[./](\d{1,2})[./](20\d{2})\b", text)
+        match = re.search(r"\b(\d{1,2})[./]\s*(\d{1,2})[.,/]\s*(20\d{2})\b", text)
+        if not match and re.search(r"datum|duzp|doklad", text, re.I):
+            match = re.search(r"\b(\d{1,2})[.,/](\d{1,2})[.,/ ](20\d{2})\b", text)
         if match:
             try:
                 value = date(int(match[3]), int(match[2]), int(match[1]))
@@ -236,8 +352,13 @@ def parse_tsv(tsv):
     for field, values in found.items():
         if len({item["value"] for item in values}) == 1:
             suggestions[field] = max(values, key=lambda item: Decimal(item["confidence"]))
-    if "liters" not in found:
-        for field, candidate in table_suggestions(receipt_lines, found).items():
+    table = table_suggestions(receipt_lines, found)
+    if "liters" not in found or (
+        "liters" in suggestions
+        and table
+        and Decimal(suggestions["liters"]["value"]) == Decimal(table["liters"]["value"])
+    ):
+        for field, candidate in table.items():
             if field not in found:
                 suggestions[field] = candidate
     # Známý řetězec a vlastní název jsou v API vzájemně výlučné.
@@ -291,20 +412,33 @@ def engine(raw, psm=6):
         with Image.open(io.BytesIO(raw)) as image:
             image = ImageOps.exif_transpose(image).convert("L")
         text, fields = scan(image, folder, binary, data, psm, 2000, deadline)
-        if psm == 6 and not {"date", "liters", "total_amount"} <= fields.keys():
+        if psm != 6:
+            return text, fields
+        for layout, size in [(4, 3800), (11, 2600)]:
+            if {"date", "liters", "total_amount", "fuel_type", "station_code"} <= fields.keys():
+                break
+            if time.monotonic() >= deadline:
+                break
             try:
-                extra_text, extra_fields = scan(image, folder, binary, data, 4, 3800, deadline)
+                extra_text, extra_fields = scan(image, folder, binary, data, layout, size, deadline)
             except Problem:
-                # Dílčí výsledek prvního průchodu zůstane dostupný i při vyčerpání limitu.
-                return text, fields
+                break
             if (
-                "total_amount" in fields
-                and "total_amount" in extra_fields
-                and Decimal(fields["total_amount"]["value"]) != Decimal(extra_fields["total_amount"]["value"])
+                "date" in fields
+                and "date" in extra_fields
+                and fields["date"]["value"] != extra_fields["date"]["value"]
             ):
-                # Číselné údaje z různých průchodů nespojujeme, pokud se částky rozcházejí.
-                for key in ("liters", "unit_price_entered", "fuel_type"):
-                    extra_fields.pop(key, None)
+                fields.pop("date")
+                extra_fields.pop("date")
+            for key in ("total_amount", "liters"):
+                if (
+                    key in fields
+                    and key in extra_fields
+                    and Decimal(fields[key]["value"]) != Decimal(extra_fields[key]["value"])
+                ):
+                    for dependent in ("liters", "total_amount", "fuel_type", "unit_price_entered"):
+                        extra_fields.pop(dependent, None)
+                    break
             if "station_code" in fields:
                 extra_fields.pop("station_custom_name", None)
             fields = {**extra_fields, **fields}
@@ -320,6 +454,10 @@ def scan(image, folder, binary, data, psm, max_side, deadline):
     tsv.unlink(missing_ok=True)
     prepared = image.copy()
     prepared.thumbnail((max_side, max_side))
+    if psm == 11:
+        # Místní kontrast pro nerovnoměrně osvětlený termopapír.
+        background = prepared.filter(ImageFilter.GaussianBlur(radius=12))
+        prepared = ImageChops.subtract(background, prepared).point(lambda v: max(0, 255 - max(0, v - 5) * 6))
     prepared.save(source, "PNG")
     command = [
         sys.executable,
@@ -409,7 +547,7 @@ def recognize(request, item_id):
             applicant=request.user,
             receipt_hash=receipt.sha256,
             receipt_version=receipt.version,
-            engine="Tesseract 5.5.4 / ces+eng fast / psm6",
+            engine="Tesseract 5.5.4 / ces+eng fast / psm6+4+11",
             raw_text=raw,
             suggestions=suggestions,
         )

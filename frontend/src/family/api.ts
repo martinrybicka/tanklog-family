@@ -22,3 +22,12 @@ export const today = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague" }).format(
     new Date(),
   );
+
+export const fuels: Record<string, string> = {
+  PETROL: "Benzín",
+  DIESEL: "Nafta",
+  LPG: "LPG",
+  ETHANOL: "Ethanol",
+  OTHER_LIQUID: "Jiné kapalné palivo",
+};
+export const fuelLabel = (code: string) => fuels[code] ?? code;
